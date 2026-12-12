@@ -1,0 +1,30 @@
+[project]
+name = "breachback"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "anthropic>=2.20.0",
+    "argon2-cffi>=25.1.0",
+    "cryptography>=51.0.1",
+    "email-validator>=2.4.0",
+    "fastapi>=0.168.0",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.34",
+    "sqlalchemy>=2.1.10",
+    "stripe>=17.1.0",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

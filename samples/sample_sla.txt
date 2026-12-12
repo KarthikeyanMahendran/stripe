@@ -1,0 +1,11 @@
+SERVICE LEVEL AGREEMENT (fictional sample)
+
+1. Service. This agreement covers the Demo API.
+2. Availability. Provider commits to 99.9% availability in each calendar month, measured 24 hours a day, Asia/Kolkata time.
+3. Downtime. Downtime is any period of five (5) minutes or longer in which the Demo API returns errors.
+4. Maintenance. Planned maintenance announced at least 48 hours in advance is not Downtime.
+5. Service credits. If availability is below 99.9% the customer receives a credit of 10% of the monthly fee in INR.
+   If availability is below 99.0% the credit is 25% instead.
+6. Limits. Total credits in a month will not exceed 25% of the monthly fee.
+7. Claims. The customer must request a credit within 30 days after the end of the month.
+8. Remedy. Credits are applied to a future invoice and are the sole remedy.
