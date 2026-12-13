@@ -753,3 +753,34 @@ export interface MarketplaceEventIn {
   facts: Record<string, FactValue>
   parties: Record<string, string>
 }
+
+export interface ReportSummary {
+  currency: string
+  generated_at: string
+  headline: {
+    cost_this_month_minor: number
+    cost_last_month_minor: number
+    clients_affected_this_month: number
+    revenue_at_risk_minor: number
+    monthly_revenue_minor: number
+  }
+  monthly: Array<{ month: string; sla_minor: number; goodwill_minor: number }>
+  services: Array<{
+    service_id: string
+    name: string
+    availability_percent: number
+    downtime_minutes: number
+    commitment_percent: number | null
+    open_incident: boolean
+  }>
+  clients: Array<{ customer_id: string; name: string; sla_minor: number; goodwill_minor: number; annual_revenue_minor: number }>
+  attention: {
+    credits_pending: number
+    credits_pending_minor: number
+    adjustments_needing_review: number
+    adjustments_pending: number
+    alerts_failed: number
+    settlements_failed: number
+    open_incidents: number
+  }
+}

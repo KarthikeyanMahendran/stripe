@@ -52,6 +52,7 @@ import type {
   PolicyOut,
   PolicyVersionOut,
   PortalAlert,
+  ReportSummary,
   SettingsOut,
   SimulateOut,
 } from './types'
@@ -303,6 +304,7 @@ export const api = {
   incidentImpact: (incidentId: string) => apiRequest<ImpactOut>(`/api/incidents/${incidentId}/impact`),
   createGoodwill: (payload: { subscription_id: string; incident_id?: string | null; amount_minor: number; note: string; idempotency_key?: string }) =>
     apiRequest<CreditOut>('/api/goodwill', { method: 'POST', body: payload }),
+  reportSummary: () => apiRequest<ReportSummary>('/api/reports/summary?months=6'),
   listPayments: () => apiRequest<PaymentOut[]>('/api/payments'),
 
   // Marketplace policies

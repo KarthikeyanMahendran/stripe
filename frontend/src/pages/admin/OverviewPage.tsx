@@ -22,6 +22,7 @@ import type {
   ServiceOut,
   SubscriptionOut,
 } from '../../api/types'
+import { FounderBriefing } from '../../components/founder/FounderBriefing'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { ErrorBanner, LoadingState } from '../../components/ui/StatePanel'
 import { StatusBadge } from '../../components/ui/StatusBadge'
@@ -205,6 +206,10 @@ export function OverviewPage() {
       </div>
 
       {error ? <ErrorBanner message={error} onRetry={() => void loadAll()} /> : null}
+
+      <FounderBriefing />
+
+      <h2 className="pt-2 text-sm font-semibold text-slate-900">Operations</h2>
 
       {/* Top Metrics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

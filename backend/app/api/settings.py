@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from ..models import ClientAlert, Customer, Provider
 from ..security import encrypt
-from ..services import monitoring
+from ..services import monitoring, reports
 from ..services.common import audit, owned
 from .deps import DB, Admin, Limit, Staff
 from .schemas import AlertWebhookIn, AlertWebhookOut, ClientAlertOut, Id, SettingsIn, SettingsOut
@@ -62,3 +62,9 @@ def list_alerts(db: DB, user: Staff, incident_id: Id | None = None, customer_id:
     if customer_id:
         query = query.where(ClientAlert.customer_id == customer_id)
     return list(db.scalars(query.order_by(ClientAlert.created_at.desc()).limit(limit)))
+
+
+@router.get("/reports/summary", tags=["reports"])
+def report_summary(db: DB, user: Staff, months: int = 6) -> dict:
+    """Founder view: cost of downtime by month, uptime vs SLA, clients hurt most, decisions waiting."""
+    return reports.summary(db, user.provider_id, max(1, min(months, 24)))

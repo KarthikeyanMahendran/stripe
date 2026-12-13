@@ -258,3 +258,21 @@ def test_new_routes_respect_roles_and_tenants(world, client):
                           json={"shadow_mode": True, "goodwill_budget": {"usd": 900}}).json()
     assert settings["shadow_mode"] and settings["goodwill_budget"] == {"usd": 900}
     assert client.get("/api/settings", headers=b.headers["viewer"]).json()["shadow_mode"] is False
+
+
+def test_founder_summary(world, client):
+    w = world(terms={"per_minute": {"rate_minor": "100"}, "uptime_commitment": "99.9"})
+    budget(w)
+    incident = w.outage(minutes=10, month=date.today().month if date.today().year == 2026 else 6)
+    goodwill(w, 700, incident_id=incident.id)
+    approve_all(w)
+    other = world()
+    other.outage()
+    out = client.get("/api/reports/summary", headers=w.headers["viewer"]).json()
+    assert out["currency"] == "usd" and len(out["monthly"]) == 6
+    month = next(m for m in out["monthly"] if m["sla_minor"])
+    assert (month["sla_minor"], month["goodwill_minor"]) == (1000, 700)
+    [svc] = out["services"]
+    assert svc["commitment_percent"] == 99.9
+    assert out["clients"][0]["annual_revenue_minor"] == 6_000_000
+    assert out["attention"]["credits_pending"] == 0
