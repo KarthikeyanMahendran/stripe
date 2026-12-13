@@ -3,6 +3,7 @@
 Turns approved SLA terms into invoice credits: monitor, verify the outage, calculate, approve, settle in Stripe.
 
 - `backend/` FastAPI, SQLAlchemy, PostgreSQL (Supabase)
+- `frontend/` React + Vite + TypeScript + Tailwind CSS (Provider Console & Customer Portal)
 - `docs/API.md` frontend integration guide, `docs/openapi.json` full schema
 
 ## Setup
@@ -33,6 +34,42 @@ stripe listen --forward-to 127.0.0.1:8000/api/webhooks/stripe \
 Start the fake service before the worker, or the worker records a real outage for it.
 
 With all four running, `uv run python -m scripts.demo_flow` creates a sandbox invoice, causes an outage, approves the credit and settles it.
+
+## Frontend (`frontend/`)
+
+```sh
+cd frontend
+cp .env.example .env    # optional; Vite proxies /api to http://127.0.0.1:8000 by default
+npm install
+npm run dev             # starts UI on http://localhost:5173
+```
+
+Production build check:
+
+```sh
+cd frontend
+npm run lint
+npm run build
+```
+
+### Frontend Environment Variables
+
+| Name | Default | Purpose |
+|---|---|---|
+| `VITE_API_BASE_URL` | `""` (empty) | Optional explicit backend origin; leave blank to use Vite's `/api` proxy |
+| `VITE_API_PROXY_TARGET` | `http://127.0.0.1:8000` | Backend target for Vite dev server proxy (`/api` and `/health`) |
+| `VITE_HIGH_VALUE_MINOR` | `100000` | UI hint matching backend `HIGH_VALUE_MINOR` for finance vs admin credit approvals |
+
+### External-Endpoint Demo Workflow (UI + Backend)
+
+1. Start the backend API (`:8000`), probe worker (`app.worker`), Stripe CLI listener, and your **external test service** (hosted independently outside BreachBack, e.g. `demo_target` on `:9100` with `ALLOW_PRIVATE_PROBE_TARGETS=true`, or an external public health URL).
+2. Open `http://localhost:5173` and sign in as `admin@demo.example.com` (using `SEED_PASSWORD` from `.env`).
+3. In **Services & Probes**, verify the external service health endpoint is registered and showing `healthy` (use **Test Endpoint Probe** to run an immediate backend probe).
+4. In **Contracts & SLA**, upload a PDF/DOCX/TXT SLA contract or inspect the approved SLA rule for the test customer.
+5. Trigger downtime **outside BreachBack** on the external service infrastructure; BreachBack's worker detects the failed health probes and creates an incident (`detected → verifying → confirmed`).
+6. Recover the external service outside BreachBack; the worker marks the incident `resolved → evaluated`, and the backend generates a `pending_approval` credit entry.
+7. In **Credits & Ledger**, review the deterministic calculation snapshot and approve the credit (as `admin` or `finance`), then run **Settle Approved Credits** to aggregate microcredits into a Stripe Sandbox invoice adjustment.
+8. Sign in as `customer@demo.example.com` to view the read-only **Customer Portal**: service status, incident history, calculation explanation, accumulated approved balance, and Stripe invoice summary.
 
 ## Environment
 
