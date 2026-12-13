@@ -1,0 +1,54 @@
+# Render blueprint: Dashboard > New > Blueprint, pick this repo. Secrets are asked for once (sync: false).
+services:
+  - type: web
+    name: breachback-api
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    dockerCommand: ./start.sh api
+    healthCheckPath: /health
+    envVars: &backend
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ALLOW_PRIVATE_PROBE_TARGETS
+        value: "false"
+      - key: HIGH_VALUE_MINOR
+        value: "100000"
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
+
+  - type: worker
+    name: breachback-worker
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    dockerCommand: ./start.sh worker
+    envVars: *backend
+
+  - type: web
+    name: breachback-demo-target
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    dockerCommand: ./start.sh demo
+    healthCheckPath: /health

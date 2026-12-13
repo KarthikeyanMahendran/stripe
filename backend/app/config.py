@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     monitor_control_url: str = "https://www.gstatic.com/generate_204"
     allow_private_probe_targets: bool = False
     token_minutes: int = 480
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
 
 
 @lru_cache

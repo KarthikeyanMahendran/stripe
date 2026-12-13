@@ -17,7 +17,8 @@ def sqlalchemy_url(raw: str):
 @lru_cache
 def engine():
     # Supabase session pooler has a small client limit.
-    return create_engine(sqlalchemy_url(settings().database_url), pool_size=5, max_overflow=5, pool_pre_ping=True)
+    return create_engine(sqlalchemy_url(settings().database_url), pool_size=settings().db_pool_size,
+                         max_overflow=settings().db_max_overflow, pool_pre_ping=True)
 
 
 @lru_cache

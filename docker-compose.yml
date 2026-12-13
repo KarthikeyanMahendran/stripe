@@ -1,0 +1,29 @@
+# Local run of the production image. Uses the root .env.
+# The three share one network, so the seeded probe URL 127.0.0.1:9100 still works.
+services:
+  api:
+    build: ./backend
+    command: ["api"]
+    env_file: .env
+    environment:
+      DB_POOL_SIZE: "3"
+      DB_MAX_OVERFLOW: "2"
+    ports:
+      - "8000:8000"
+      - "9100:9100"
+  worker:
+    build: ./backend
+    command: ["worker"]
+    env_file: .env
+    environment:
+      DB_POOL_SIZE: "2"
+      DB_MAX_OVERFLOW: "1"
+    network_mode: "service:api"
+    depends_on: [api]
+  demo:
+    build: ./backend
+    command: ["demo"]
+    environment:
+      PORT: "9100"
+    network_mode: "service:api"
+    depends_on: [api]
