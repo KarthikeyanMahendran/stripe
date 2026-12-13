@@ -1,49 +1,61 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowRight, Lock, Mail, ShieldCheck } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  AlertCircle,
+  ArrowRight,
+  BellRing,
+  FlaskConical,
+  Lock,
+  Mail,
+  ReceiptText,
+  Scale,
+  ShieldCheck,
+} from 'lucide-react'
 import { api } from '../api/endpoints'
 import { describeApiError } from '../api/client'
 import { useAuth } from '../contexts/AuthContext'
 
-const SEEDED_EMAILS = [
-  { role: 'Provider Admin', email: 'admin@demo.example.com' },
-  { role: 'Finance Reviewer', email: 'finance@demo.example.com' },
-  { role: 'Read-only Viewer', email: 'viewer@demo.example.com' },
-  { role: 'Customer Portal', email: 'customer@demo.example.com' },
+// Local demo only; these accounts exist in the seeded sandbox data.
+const DEMO_PASSWORD = 'BreachBack@2026'
+const DEMO_ACCOUNTS = [
+  { role: 'Admin', email: 'admin@demo.example.com' },
+  { role: 'Finance', email: 'finance@demo.example.com' },
+  { role: 'Viewer', email: 'viewer@demo.example.com' },
+  { role: 'Customer', email: 'customer@demo.example.com' },
+]
+
+const SLIDES = [
+  { title: 'See what you owe before you connect anything', sub: 'Backtest your SLA on past outages. No account, nothing stored.', Icon: FlaskConical },
+  { title: 'Clients hear from you first', sub: 'Signed alerts the moment an outage is confirmed, and again when it is fixed.', Icon: BellRing },
+  { title: 'Credits land on the invoice', sub: 'Approved credits and goodwill settle on Stripe as clear, labelled lines.', Icon: ReceiptText },
+  { title: 'Who bears the cost, decided fairly', sub: 'Marketplace policies that balance rider, driver and platform, with every reason shown.', Icon: Scale },
 ]
 
 export function LoginPage() {
   const { user, isAuthenticated, login } = useAuth()
   const navigate = useNavigate()
-
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [apiOnline, setApiOnline] = useState<boolean | null>(null)
+  const [slide, setSlide] = useState(0)
 
   useEffect(() => {
-    if (isAuthenticated && user) {
-      navigate(user.role === 'customer' ? '/portal' : '/admin', { replace: true })
-    }
+    if (isAuthenticated && user) navigate(user.role === 'customer' ? '/portal' : '/admin', { replace: true })
   }, [isAuthenticated, user, navigate])
 
   useEffect(() => {
     let active = true
-    api
-      .health()
-      .then(() => {
-        if (active) setApiOnline(true)
-      })
-      .catch(() => {
-        if (active) setApiOnline(false)
-      })
+    api.health().then(() => active && setApiOnline(true)).catch(() => active && setApiOnline(false))
+    const timer = window.setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 4500)
     return () => {
       active = false
+      window.clearInterval(timer)
     }
   }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setSubmitting(true)
@@ -57,111 +69,94 @@ export function LoginPage() {
     }
   }
 
+  const current = SLIDES[slide]
+
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-md">
-        <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Sign in to BreachBack</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            SLA verification, credit ledger, and Stripe invoice settlement
-          </p>
-        </div>
-
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-          <div className="mb-5 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-            <span className="font-medium text-slate-600">Backend API status</span>
-            {apiOnline === null ? (
-              <span className="text-slate-500">Checking /health...</span>
-            ) : apiOnline ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Connected
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
-                <span className="h-2 w-2 rounded-full bg-rose-500" /> Unreachable (start uvicorn on :8000)
-              </span>
-            )}
+    <div className="grid min-h-screen bg-white lg:grid-cols-[minmax(420px,1fr)_1.15fr]">
+      <div className="flex items-center justify-center px-6 py-10">
+        <div className="w-full max-w-sm">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-900 text-gold-300 ring-1 ring-gold-400/40">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <span className="text-lg font-extrabold tracking-tight text-slate-950">BreachBack</span>
           </div>
 
+          <h1 className="mt-10 text-2xl font-semibold tracking-tight text-slate-950">Sign in</h1>
+          <p className="mt-1 text-sm text-slate-500">to the provider console or your customer portal</p>
+
+          {apiOnline === false ? (
+            <div className="mt-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> The API is not reachable. Start the backend on port 8000.
+            </div>
+          ) : null}
           {error ? (
-            <div
-              role="alert"
-              className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              <span>{error}</span>
+            <div role="alert" className="mt-5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {error}
             </div>
           ) : null}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="email" className="block text-xs font-semibold text-slate-700">
-                Work Email
-              </label>
-              <div className="relative mt-1.5">
-                <Mail className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@demo.example.com"
-                  className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
+              <label htmlFor="email" className="field-label">Email</label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input id="email" type="email" required autoComplete="username" value={email}
+                  onChange={(e) => setEmail(e.target.value)} className="field pl-9" placeholder="you@company.com" />
               </div>
             </div>
-
             <div>
-              <label htmlFor="password" className="block text-xs font-semibold text-slate-700">
-                Password
-              </label>
-              <div className="relative mt-1.5">
-                <Lock className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-                <input
-                  id="password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
+              <label htmlFor="password" className="field-label">Password</label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input id="password" type="password" required autoComplete="current-password" value={password}
+                  onChange={(e) => setPassword(e.target.value)} className="field pl-9" />
               </div>
             </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
-            >
-              {submitting ? 'Signing in...' : 'Sign in'}
-              <ArrowRight className="h-4 w-4" />
+            <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5 text-sm">
+              {submitting ? 'Signing in…' : 'Sign in'} <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-100 pt-5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Seeded account emails (use SEED_PASSWORD from .env)
-            </p>
-            <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {SEEDED_EMAILS.map((item) => (
-                <button
-                  key={item.email}
-                  type="button"
-                  onClick={() => setEmail(item.email)}
-                  className="flex flex-col items-start rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left transition hover:border-indigo-300 hover:bg-indigo-50/50"
-                >
-                  <span className="text-[11px] font-semibold text-slate-800">{item.role}</span>
-                  <span className="truncate text-[11px] text-slate-500">{item.email}</span>
-                </button>
-              ))}
+          {import.meta.env.DEV ? (
+            <div className="mt-7 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Demo accounts · password <span className="font-mono normal-case text-slate-800">{DEMO_PASSWORD}</span>
+              </p>
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                {DEMO_ACCOUNTS.map((a) => (
+                  <button key={a.email} type="button" onClick={() => { setEmail(a.email); setPassword(DEMO_PASSWORD) }}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left transition hover:border-gold-300 hover:bg-gold-50">
+                    <span className="block text-xs font-semibold text-slate-900">{a.role}</span>
+                    <span className="block truncate text-[11px] text-slate-500">{a.email}</span>
+                  </button>
+                ))}
+              </div>
             </div>
+          ) : null}
+
+          <Link to="/try" className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-gold-600 hover:text-gold-700">
+            <FlaskConical className="h-3.5 w-3.5" /> No account? Backtest your SLA first
+          </Link>
+        </div>
+      </div>
+
+      <div className="relative hidden overflow-hidden bg-indigo-950 lg:flex lg:items-center lg:justify-center">
+        <div className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-gold-400/10 blur-3xl" />
+        <div className="absolute -bottom-40 -left-20 h-[28rem] w-[28rem] rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="relative max-w-md px-10">
+          <div key={slide} className="animate-[fadein_600ms_ease]">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5 text-gold-300 ring-1 ring-gold-400/30">
+              <current.Icon className="h-7 w-7" />
+            </div>
+            <h2 className="mt-8 text-3xl font-semibold leading-tight tracking-tight text-white">{current.title}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-indigo-200">{current.sub}</p>
+          </div>
+          <div className="mt-10 flex gap-2">
+            {SLIDES.map((s, i) => (
+              <button key={s.title} type="button" aria-label={`Show slide ${i + 1}`} onClick={() => setSlide(i)}
+                className={`h-1.5 rounded-full transition-all ${i === slide ? 'w-8 bg-gold-400' : 'w-3 bg-white/20'}`} />
+            ))}
           </div>
         </div>
       </div>

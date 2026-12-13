@@ -164,3 +164,19 @@ export function shortId(id: string | null | undefined): string {
   if (!id) return '—'
   return id.length > 10 ? `${id.slice(0, 8)}…` : id
 }
+
+/** Parses a major-unit string like "1,250.50" into integer minor units without floats. */
+export function parseMajorToMinor(input: string, currency = 'inr'): number | null {
+  const clean = input.replace(/[,\s]/g, '')
+  const digits = getCurrencyFractionDigits(currency)
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(clean)
+  if (!match) return null
+  const fraction = match[2] ?? ''
+  if (fraction.length > digits) return null
+  return Number(match[1]) * 10 ** digits + Number(fraction.padEnd(digits, '0') || '0')
+}
+
+export function toLocalInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}

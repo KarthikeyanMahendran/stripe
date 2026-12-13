@@ -19,6 +19,14 @@ import { PortalCreditsPage } from './pages/portal/PortalCreditsPage'
 import { PortalIncidentsPage } from './pages/portal/PortalIncidentsPage'
 import { PortalInvoicesPage } from './pages/portal/PortalInvoicesPage'
 import { PortalOverviewPage } from './pages/portal/PortalOverviewPage'
+import { PortalAlertsPage } from './pages/portal/PortalAlertsPage'
+import { AlertsPage } from './pages/trust/AlertsPage'
+import { BacktestPage, PublicBacktestPage } from './pages/trust/BacktestPage'
+import { IncidentImpactPage } from './pages/trust/IncidentImpactPage'
+import { PaymentsPage } from './pages/trust/PaymentsPage'
+import { SettingsPage } from './pages/trust/SettingsPage'
+import { AdjustmentsPage } from './pages/marketplace/AdjustmentsPage'
+import { PoliciesPage } from './pages/marketplace/PoliciesPage'
 
 function RootRedirect() {
   const { loading, isAuthenticated, isCustomer } = useAuth()
@@ -51,6 +59,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/try" element={<PublicBacktestPage />} />
 
             <Route
               path="/admin"
@@ -69,6 +78,13 @@ export function App() {
               <Route path="credits" element={<CreditsPage />} />
               <Route path="billing" element={<BillingPage />} />
               <Route path="audit" element={<AuditLogPage />} />
+              <Route path="incidents/:id/impact" element={<IncidentImpactPage />} />
+              <Route path="payments" element={<PaymentsPage />} />
+              <Route path="backtest" element={<BacktestPage />} />
+              <Route path="alerts" element={<AlertsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="policies" element={<PoliciesPage />} />
+              <Route path="adjustments" element={<AdjustmentsPage />} />
             </Route>
 
             <Route
@@ -83,6 +99,7 @@ export function App() {
               <Route path="incidents" element={<PortalIncidentsPage />} />
               <Route path="credits" element={<PortalCreditsPage />} />
               <Route path="invoices" element={<PortalInvoicesPage />} />
+              <Route path="alerts" element={<PortalAlertsPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

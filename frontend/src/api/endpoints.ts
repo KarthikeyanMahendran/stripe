@@ -39,6 +39,21 @@ import type {
   TokenResponse,
   UserCreateIn,
   UserOut,
+  AdjustmentOut,
+  AlertWebhookOut,
+  BacktestIn,
+  BacktestOut,
+  ClientAlertOut,
+  FactValue,
+  ImpactOut,
+  MarketplaceEventIn,
+  MarketplaceEventOut,
+  PaymentOut,
+  PolicyOut,
+  PolicyVersionOut,
+  PortalAlert,
+  SettingsOut,
+  SimulateOut,
 } from './types'
 
 export const api = {
@@ -263,4 +278,50 @@ export const api = {
   portalCredits: () => apiRequest<PortalCredit[]>('/api/portal/credits'),
 
   portalInvoices: () => apiRequest<PortalInvoicesOut>('/api/portal/invoices'),
+
+  portalAlerts: () => apiRequest<PortalAlert[]>('/api/portal/alerts'),
+
+  // Trust features
+  backtest: (payload: BacktestIn) =>
+    apiRequest<BacktestOut>('/api/backtest', { method: 'POST', body: payload, skipAuth: true }),
+  getSettings: () => apiRequest<SettingsOut>('/api/settings'),
+  updateSettings: (payload: { shadow_mode?: boolean; goodwill_budget?: Record<string, number> }) =>
+    apiRequest<SettingsOut>('/api/settings', { method: 'PUT', body: payload }),
+
+  // Client alerts and incident follow-up
+  listAlerts: (params?: { incidentId?: string; customerId?: string }) => {
+    const search = new URLSearchParams()
+    if (params?.incidentId) search.set('incident_id', params.incidentId)
+    if (params?.customerId) search.set('customer_id', params.customerId)
+    const qs = search.toString() ? `?${search.toString()}` : ''
+    return apiRequest<ClientAlertOut[]>(`/api/alerts${qs}`)
+  },
+  setAlertWebhook: (customerId: string, url: string | null) =>
+    apiRequest<AlertWebhookOut>(`/api/customers/${customerId}/alert-webhook`, { method: 'PUT', body: { url } }),
+  setClientMessage: (incidentId: string, message: string) =>
+    apiRequest<IncidentDetail>(`/api/incidents/${incidentId}/client-message`, { method: 'POST', body: { message } }),
+  incidentImpact: (incidentId: string) => apiRequest<ImpactOut>(`/api/incidents/${incidentId}/impact`),
+  createGoodwill: (payload: { subscription_id: string; incident_id?: string | null; amount_minor: number; note: string; idempotency_key?: string }) =>
+    apiRequest<CreditOut>('/api/goodwill', { method: 'POST', body: payload }),
+  listPayments: () => apiRequest<PaymentOut[]>('/api/payments'),
+
+  // Marketplace policies
+  simulatePolicy: (payload: { terms: unknown; event_type: string; facts: Record<string, FactValue>; parties: string[] }) =>
+    apiRequest<SimulateOut>('/api/policies/simulate', { method: 'POST', body: payload, skipAuth: true }),
+  listPolicies: () => apiRequest<PolicyOut[]>('/api/policies'),
+  createPolicy: (payload: { name: string; terms: unknown; effective_from: string }) =>
+    apiRequest<PolicyOut>('/api/policies', { method: 'POST', body: payload }),
+  createPolicyVersion: (policyId: string, payload: { terms: unknown; effective_from: string }) =>
+    apiRequest<PolicyVersionOut>(`/api/policies/${policyId}/versions`, { method: 'POST', body: payload }),
+  decidePolicy: (policyId: string, payload: { decision: 'approve' | 'reject'; note: string; version_id?: string }) =>
+    apiRequest<PolicyVersionOut>(`/api/policies/${policyId}/approve`, { method: 'POST', body: payload }),
+  listEvents: () => apiRequest<MarketplaceEventOut[]>('/api/events'),
+  recordEvent: (payload: MarketplaceEventIn) =>
+    apiRequest<MarketplaceEventOut>('/api/events', { method: 'POST', body: payload }),
+  addEventFacts: (eventId: string, facts: Record<string, FactValue>) =>
+    apiRequest<AdjustmentOut>(`/api/events/${eventId}/facts`, { method: 'POST', body: { facts } }),
+  approveAdjustment: (id: string, note: string) =>
+    apiRequest<AdjustmentOut>(`/api/adjustments/${id}/approve`, { method: 'POST', body: { note } }),
+  rejectAdjustment: (id: string, note: string) =>
+    apiRequest<AdjustmentOut>(`/api/adjustments/${id}/reject`, { method: 'POST', body: { note } }),
 }

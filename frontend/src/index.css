@@ -1,17 +1,72 @@
 @import "tailwindcss";
 
+/* Midnight & Champagne. `indigo` is remapped so existing pages take the brand colour. */
+@theme {
+  --font-sans: "Lexend", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-indigo-50: #f3f5f9;
+  --color-indigo-100: #e4e8f0;
+  --color-indigo-200: #c8d0de;
+  --color-indigo-300: #9dabc3;
+  --color-indigo-400: #6b7fa2;
+  --color-indigo-500: #44597f;
+  --color-indigo-600: #1d2d4d;
+  --color-indigo-700: #152340;
+  --color-indigo-800: #0f1a31;
+  --color-indigo-900: #0a1224;
+  --color-indigo-950: #060b17;
+
+  --color-gold-50: #fbf8f1;
+  --color-gold-100: #f4ecd9;
+  --color-gold-200: #e9d8b2;
+  --color-gold-300: #dbbf85;
+  --color-gold-400: #cba765;
+  --color-gold-500: #b48c4c;
+  --color-gold-600: #94703a;
+  --color-gold-700: #72552d;
+
+  --color-slate-50: #f8f7f4;
+}
+
 @layer base {
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-sans);
+    background: #f8f7f4;
+    letter-spacing: -0.005em;
   }
+  code, pre, .font-mono { font-family: var(--font-mono); }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+}
 
-  code,
-  pre,
-  .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50;
   }
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-gold-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-gold-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50;
+  }
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(10,18,36,0.04),0_10px_20px_-8px_rgba(10,18,36,0.06)];
+  }
+  .field-label {
+    @apply mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500;
+  }
+  .field {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100;
+  }
+  .table-head {
+    @apply bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+  }
+}
 
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
-  }
+@keyframes fadein {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }

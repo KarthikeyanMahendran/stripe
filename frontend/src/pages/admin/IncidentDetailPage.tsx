@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Clock, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Clock, RefreshCw, ShieldCheck, Users, XCircle } from 'lucide-react'
 import { api } from '../../api/endpoints'
 import { describeApiError } from '../../api/client'
 import type {
@@ -120,6 +120,9 @@ export function IncidentDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link to={`/admin/incidents/${incident.id}/impact`} className="btn-gold">
+            <Users className="h-3.5 w-3.5" /> Impact & goodwill
+          </Link>
           <button
             type="button"
             onClick={() => void loadData()}

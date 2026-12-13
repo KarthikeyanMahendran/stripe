@@ -166,6 +166,7 @@ export interface IncidentOut {
   ended_at: string | null
   source: string
   summary: string
+  client_message?: string
 }
 
 export interface IncidentEventOut {
@@ -194,6 +195,7 @@ export interface CustomerOut {
   name: string
   email: string
   stripe_customer_id: string | null
+  alert_webhook_configured?: boolean
 }
 
 export interface CustomerCreateIn {
@@ -370,6 +372,7 @@ export interface RuleVersionCreateIn {
 
 export interface CreditOut {
   id: string
+  kind?: CreditKind
   customer_id: string
   subscription_id: string
   service_id: string
@@ -566,4 +569,187 @@ export interface PortalInvoicesOut {
   invoices_available: boolean
   invoices: PortalStripeInvoice[]
   credits_applied: PortalAppliedCreditRef[]
+}
+
+// Trust, client alerts, goodwill, payments
+export type CreditKind = 'sla' | 'goodwill'
+export type AlertStatus = 'pending' | 'sent' | 'failed' | 'not_configured' | 'suppressed'
+
+export interface SettingsOut {
+  name: string
+  shadow_mode: boolean
+  goodwill_budget: Record<string, number>
+}
+
+export interface ClientAlertOut {
+  id: string
+  customer_id: string
+  incident_id: string
+  kind: 'incident_confirmed' | 'incident_resolved'
+  status: AlertStatus
+  attempts: number
+  last_error: string | null
+  payload: { message?: string; service?: string; type?: string } & Record<string, unknown>
+  created_at: string
+  sent_at: string | null
+}
+
+export interface AlertWebhookOut {
+  url: string | null
+  signing_secret: string | null
+}
+
+export interface PortalAlert {
+  id: string
+  incident_id: string
+  kind: 'incident_confirmed' | 'incident_resolved'
+  message: string
+  created_at: string
+}
+
+export interface ImpactClient {
+  customer_id: string
+  customer_name: string
+  subscription_id: string
+  currency: string
+  monthly_fee_minor: number
+  annual_revenue_minor: number
+  estimated_period_credit_minor: number | null
+  estimate_status: string | null
+  credit_recorded_minor: number
+  goodwill_minor: number
+  alert_status: AlertStatus | null
+}
+
+export interface ImpactOut {
+  incident_id: string
+  status: IncidentStatus
+  started_at: string
+  ended_at: string | null
+  clients: ImpactClient[]
+  totals: Array<{
+    currency: string
+    clients: number
+    annual_revenue_minor: number
+    estimated_period_credit_minor: number
+    credit_recorded_minor: number
+    goodwill_minor: number
+  }>
+}
+
+export interface PaymentOut {
+  id: string
+  customer_id: string
+  stripe_invoice_id: string
+  stripe_subscription_id: string | null
+  currency: string
+  amount_paid_minor: number
+  paid_at: string
+}
+
+export interface BacktestIn {
+  terms: SlaTerms
+  clients: Array<{ name: string; monthly_fee_minor: number }>
+  outages: Array<{ start: string; end: string }>
+  maintenance?: Array<{ start: string; end: string; announced_at: string }>
+}
+
+export interface BacktestOut {
+  currency: string
+  total_minor: number
+  notes: string[]
+  clients: Array<{
+    name: string
+    monthly_fee_minor: number
+    total_minor: number
+    months: Array<{
+      year: number
+      month: number
+      amount_minor: number
+      availability_percent: string
+      eligible_downtime_seconds: string
+      caps_applied: string[]
+      incidents_counted: number
+      incidents_excluded: number
+    }>
+  }>
+}
+
+// Marketplace policies
+export type FactValue = number | boolean | string
+export type AdjustmentDecision = 'adjust' | 'no_charge' | 'no_rule' | 'needs_review'
+export type AdjustmentStatus = 'needs_review' | 'pending_approval' | 'approved' | 'rejected' | 'not_required'
+
+export interface PolicyVersionOut {
+  id: string
+  version: number
+  status: RuleVersionStatus
+  effective_from: string
+  terms: Record<string, unknown> & { currency?: string; rules?: Array<Record<string, unknown>> }
+  approved_by: string | null
+  approved_at: string | null
+}
+
+export interface PolicyOut {
+  id: string
+  name: string
+  versions: PolicyVersionOut[]
+}
+
+export interface SimulateOut {
+  decision: AdjustmentDecision
+  rule_id: string | null
+  legs: Array<{ payer: string; payee: string; amount_minor: number; label: string }>
+  net: Record<string, number>
+  total_minor: number
+  missing: string[]
+  explanation: string[]
+}
+
+export interface AdjustmentLegOut {
+  payer_role: string
+  payer_ref: string | null
+  payee_role: string
+  payee_ref: string | null
+  amount_minor: number
+  currency: string
+  label: string
+}
+
+export interface AdjustmentOut {
+  id: string
+  event_id: string
+  policy_version_id: string | null
+  decision: AdjustmentDecision
+  rule_id: string | null
+  currency: string
+  total_minor: number
+  status: AdjustmentStatus
+  snapshot: { explanation?: string[]; missing?: string[]; net?: Record<string, number>; facts?: Record<string, FactValue>; auto_approved?: boolean }
+  decided_by: string | null
+  decided_at: string | null
+  created_at: string
+  legs: AdjustmentLegOut[]
+}
+
+export interface MarketplaceEventOut {
+  id: string
+  policy_id: string
+  external_id: string
+  event_type: string
+  occurred_at: string
+  facts: Record<string, FactValue>
+  parties: Record<string, string>
+  evidence: unknown[]
+  created_at: string
+  adjustment: AdjustmentOut | null
+}
+
+export interface MarketplaceEventIn {
+  policy_id: string
+  external_id: string
+  event_type: string
+  occurred_at: string
+  facts: Record<string, FactValue>
+  parties: Record<string, string>
 }
