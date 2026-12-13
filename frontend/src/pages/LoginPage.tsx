@@ -15,13 +15,19 @@ import { api } from '../api/endpoints'
 import { describeApiError } from '../api/client'
 import { useAuth } from '../contexts/AuthContext'
 
-// Local demo only; these accounts exist in the seeded sandbox data.
+// Sandbox demo accounts, shown on purpose for the hackathon. They hold no real money.
 const DEMO_PASSWORD = 'BreachBack@2026'
-const DEMO_ACCOUNTS = [
-  { role: 'Admin', email: 'admin@demo.example.com' },
-  { role: 'Finance', email: 'finance@demo.example.com' },
-  { role: 'Viewer', email: 'viewer@demo.example.com' },
-  { role: 'Customer', email: 'customer@demo.example.com' },
+const DEMO_GROUPS = [
+  { name: 'Live demo · Acme', note: 'Run an outage end to end', accounts: [
+    { role: 'Admin', email: 'admin@demo.example.com' },
+    { role: 'Finance', email: 'finance@demo.example.com' },
+    { role: 'Customer', email: 'customer@demo.example.com' },
+  ] },
+  { name: 'Northwind Cloud', note: '6 months of history', accounts: [
+    { role: 'Admin', email: 'admin@northwind.example.com' },
+    { role: 'Finance', email: 'finance@northwind.example.com' },
+    { role: 'Customer', email: 'customer@northwind.example.com' },
+  ] },
 ]
 
 const SLIDES = [
@@ -69,6 +75,21 @@ export function LoginPage() {
     }
   }
 
+  const quickLogin = async (address: string) => {
+    setEmail(address)
+    setPassword(DEMO_PASSWORD)
+    setError(null)
+    setSubmitting(true)
+    try {
+      const me = await login(address, DEMO_PASSWORD)
+      navigate(me.role === 'customer' ? '/portal' : '/admin', { replace: true })
+    } catch (err) {
+      setError(describeApiError(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const current = SLIDES[slide]
 
   return (
@@ -87,7 +108,7 @@ export function LoginPage() {
 
           {apiOnline === false ? (
             <div className="mt-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> The API is not reachable. Start the backend on port 8000.
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> The API is not reachable right now. It may be waking up: try again in a minute.
             </div>
           ) : null}
           {error ? (
@@ -118,22 +139,25 @@ export function LoginPage() {
             </button>
           </form>
 
-          {import.meta.env.DEV ? (
-            <div className="mt-7 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Demo accounts · password <span className="font-mono normal-case text-slate-800">{DEMO_PASSWORD}</span>
-              </p>
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
-                {DEMO_ACCOUNTS.map((a) => (
-                  <button key={a.email} type="button" onClick={() => { setEmail(a.email); setPassword(DEMO_PASSWORD) }}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left transition hover:border-gold-300 hover:bg-gold-50">
-                    <span className="block text-xs font-semibold text-slate-900">{a.role}</span>
-                    <span className="block truncate text-[11px] text-slate-500">{a.email}</span>
-                  </button>
-                ))}
+          <div className="mt-7 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              One-click demo sign-in · password <span className="font-mono normal-case text-slate-800">{DEMO_PASSWORD}</span>
+            </p>
+            {DEMO_GROUPS.map((g) => (
+              <div key={g.name} className="mt-3">
+                <p className="text-xs font-semibold text-slate-800">{g.name} <span className="font-normal text-slate-500">· {g.note}</span></p>
+                <div className="mt-1.5 grid grid-cols-3 gap-2">
+                  {g.accounts.map((a) => (
+                    <button key={a.email} type="button" disabled={submitting} title={a.email}
+                      onClick={() => void quickLogin(a.email)}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 transition hover:border-gold-300 hover:bg-gold-50 disabled:opacity-50">
+                      {a.role}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : null}
+            ))}
+          </div>
 
           <Link to="/try" className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-gold-600 hover:text-gold-700">
             <FlaskConical className="h-3.5 w-3.5" /> No account? Backtest your SLA first

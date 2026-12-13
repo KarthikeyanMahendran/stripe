@@ -14,8 +14,8 @@ class Settings(BaseSettings):
     encryption_key: str
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
-    anthropic_api_key: str = ""
-    extraction_model: str = "claude-opus-5-5"
+    openrouter_api_key: str = ""
+    extraction_model: str = "anthropic/claude-opus-5.5"
     cors_origins: str = "http://localhost:5173"
     high_value_minor: int = 100_000  # above this only an admin can approve
     monitor_control_url: str = "https://www.gstatic.com/generate_204"

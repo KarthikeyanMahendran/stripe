@@ -4,8 +4,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://breachback-api.onrender.com/api/:path*" },
-    { "source": "/health", "destination": "https://breachback-api.onrender.com/health" },
+    { "source": "/api/:path*", "destination": "https://stripe-w4m8.onrender.com/api/:path*" },
+    { "source": "/health", "destination": "https://stripe-w4m8.onrender.com/health" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

@@ -9,7 +9,7 @@ from scripts.temp_pg import temp_postgres
 
 os.environ.update(JWT_SECRET="test-secret-test-secret-test-secret", ENCRYPTION_KEY=Fernet.generate_key().decode(),
                   DATABASE_URL="postgresql://unused@127.0.0.1:1/unused", STRIPE_WEBHOOK_SECRET="whsec_test",
-                  STRIPE_SECRET_KEY="", ANTHROPIC_API_KEY="", ALLOW_PRIVATE_PROBE_TARGETS="false",
+                  STRIPE_SECRET_KEY="", OPENROUTER_API_KEY="", ALLOW_PRIVATE_PROBE_TARGETS="false",
                   MONITOR_CONTROL_URL="", HIGH_VALUE_MINOR="100000")
 
 

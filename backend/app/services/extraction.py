@@ -4,9 +4,9 @@ import io
 import json
 from typing import Literal
 
-import anthropic
 import docx
-from pydantic import BaseModel, ValidationError
+import httpx
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from ..config import settings
 from ..engine.terms import SlaTerms
@@ -18,6 +18,8 @@ TEXT = "text/plain"
 
 
 class ProposedField(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str
     value_json: str
     clause: str
@@ -27,6 +29,8 @@ class ProposedField(BaseModel):
 
 
 class Proposal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     fields: list[ProposedField]
     effective_date: str | None
     missing: list[str]
@@ -47,8 +51,8 @@ Only report what the document states. Put terms it does not state in `missing`, 
 
 def _content(data: bytes, media_type: str) -> list[dict]:
     if media_type == PDF:
-        source = {"type": "base64", "media_type": PDF, "data": base64.standard_b64encode(data).decode()}
-        return [{"type": "document", "source": source}]
+        url = "data:application/pdf;base64," + base64.standard_b64encode(data).decode()
+        return [{"type": "file", "file": {"filename": "contract.pdf", "file_data": url}}]
     if media_type == DOCX:
         document = docx.Document(io.BytesIO(data))
         parts = [p.text for p in document.paragraphs]
@@ -59,6 +63,38 @@ def _content(data: bytes, media_type: str) -> list[dict]:
     if not text.strip():
         raise invalid("empty_document", "no text found in the document")
     return [{"type": "text", "text": f"<contract>\n{text}\n</contract>"}]
+
+
+def _inline(schema: dict) -> dict:
+    """Strict structured output wants a self-contained schema."""
+    defs = schema.pop("$defs", {})
+
+    def walk(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return walk(dict(defs[node["$ref"].rsplit("/", 1)[-1]]))
+            return {k: walk(v) for k, v in node.items() if k != "title"}
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+
+    return walk(schema)
+
+
+def _openrouter(payload: dict) -> dict:
+    key = settings().openrouter_api_key
+    if not key:
+        raise DomainError(503, "extraction_unavailable", "extraction is not configured")
+    try:
+        response = httpx.post("https://openrouter.ai/api/v1/chat/completions", json=payload, timeout=300,
+                              headers={"Authorization": f"Bearer {key}", "X-Title": "BreachBack"})
+    except httpx.HTTPError as error:
+        raise DomainError(503, "extraction_unavailable", "could not reach the extraction service") from error
+    if response.status_code in (401, 403):
+        raise DomainError(503, "extraction_unavailable", "OpenRouter rejected the API key")
+    if response.status_code >= 400:
+        raise DomainError(502, "extraction_failed", f"OpenRouter returned {response.status_code}")
+    return response.json()
 
 
 def build_draft(proposal: Proposal) -> dict:
@@ -79,32 +115,28 @@ def build_draft(proposal: Proposal) -> dict:
     return {**proposal.model_dump(), "proposed_terms": terms, "problems": problems}
 
 
-def extract(data: bytes, media_type: str, client=None) -> dict:
-    client = client or anthropic.Anthropic(api_key=settings().anthropic_api_key or None, timeout=300)
+def extract(data: bytes, media_type: str, call=None) -> dict:
+    """`call` sends the request; tests pass a fake."""
+    payload = {
+        "model": settings().extraction_model,
+        "max_tokens": 16000,
+        "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": _content(data, media_type)
+             + [{"type": "text", "text": "Propose the SLA terms in this contract."}]},
+        ],
+        "response_format": {"type": "json_schema", "json_schema": {
+            "name": "sla_proposal", "strict": True, "schema": _inline(Proposal.model_json_schema())}},
+        "plugins": [{"id": "file-parser", "pdf": {"engine": "native"}}],
+    }
+    body = (call or _openrouter)(payload)
+    choice = (body.get("choices") or [{}])[0]
+    text = (choice.get("message") or {}).get("content") or ""
+    if choice.get("finish_reason") not in (None, "stop") or not text.strip():
+        raise DomainError(502, "extraction_failed", f"no proposal returned ({choice.get('finish_reason')})")
+    text = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
     try:
-        response = client.beta.messages.parse(
-            model=settings().extraction_model,
-            max_tokens=16000,
-            system=SYSTEM,
-            thinking={"type": "adaptive"},
-            output_config={"effort": "high"},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-            messages=[{"role": "user", "content": _content(data, media_type)
-                       + [{"type": "text", "text": "Propose the SLA terms in this contract."}]}],
-            output_format=Proposal,
-        )
-    except anthropic.AuthenticationError as error:
-        raise DomainError(503, "extraction_unavailable", "Anthropic credentials are missing or invalid") from error
-    except anthropic.APIConnectionError as error:
-        raise DomainError(503, "extraction_unavailable", "could not reach the extraction service") from error
-    except anthropic.APIStatusError as error:
-        raise DomainError(502, "extraction_failed", error.message) from error
-    except (anthropic.AnthropicError, TypeError) as error:
-        # The SDK raises TypeError when no credentials are configured.
-        raise DomainError(503, "extraction_unavailable", "extraction is not configured") from error
+        proposal = Proposal.model_validate_json(text)
     except ValidationError as error:
         raise DomainError(502, "extraction_failed", "the model returned an incomplete proposal") from error
-    if response.stop_reason in ("refusal", "max_tokens") or response.parsed_output is None:
-        raise DomainError(502, "extraction_failed", f"no proposal returned ({response.stop_reason})")
-    return {**build_draft(response.parsed_output), "model": response.model}
+    return {**build_draft(proposal), "model": body.get("model", payload["model"])}
