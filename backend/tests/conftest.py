@@ -133,6 +133,10 @@ class FakeStripe:
             raise error
         return object_id
 
+    def get_invoice(self, invoice_id):
+        return {"id": invoice_id, "customer": "cus_x", "status": "paid", "currency": "usd", "amount_paid": 500000,
+                "paid_at": 1780000000, "subscription": None}
+
     def state(self, batch):
         return batch.stripe_object_id not in self.voided, batch.stripe_invoice_id
 

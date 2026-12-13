@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -6,13 +8,15 @@ from ..models import CreditEntry, CreditIncident, Customer, SettlementBatch, Sub
 from ..services import evaluation, ledger, settlement
 from ..services.common import owned
 from .deps import DB, Finance, Limit, Month, Staff, Year
-from .schemas import (BatchOut, CreditDetail, CreditOut, CreditStatus, EvaluationOut, Id, Note, PeriodIn, SettleIn, SettleOut)
+from .schemas import (BatchOut, CreditDetail, CreditOut, CreditStatus, EvaluationOut, GoodwillIn, Id, Note, PeriodIn, SettleIn, SettleOut)
 
 router = APIRouter(prefix="/api")
 
 
-def _list(db, provider_id, status=None, customer_id=None, limit=200):
+def _list(db, provider_id, status=None, customer_id=None, limit=200, kind=None):
     query = select(CreditEntry).where(CreditEntry.provider_id == provider_id)
+    if kind:
+        query = query.where(CreditEntry.kind == kind)
     if status:
         query = query.where(CreditEntry.status == status)
     if customer_id:
@@ -21,8 +25,9 @@ def _list(db, provider_id, status=None, customer_id=None, limit=200):
 
 
 @router.get("/credits", response_model=list[CreditOut], tags=["credits"])
-def list_credits(db: DB, user: Staff, status: CreditStatus | None = None, customer_id: Id | None = None, limit: Limit = 200):
-    return _list(db, user.provider_id, status, customer_id, limit)
+def list_credits(db: DB, user: Staff, status: CreditStatus | None = None, customer_id: Id | None = None,
+                 limit: Limit = 200, kind: Literal["sla", "goodwill"] | None = None):
+    return _list(db, user.provider_id, status, customer_id, limit, kind)
 
 
 @router.get("/customers/{customer_id}/credits", response_model=list[CreditOut], tags=["credits"])
@@ -116,3 +121,12 @@ def run_period(body: PeriodIn, db: DB, user: Finance):
             db.rollback()
             out.append(EvaluationOut(subscription_id=sub.id, status="error", error=error.message))
     return out
+
+
+@router.post("/goodwill", response_model=CreditOut, status_code=201, tags=["credits"])
+def create_goodwill(body: GoodwillIn, db: DB, user: Finance):
+    """Optional credit beyond the contract, within the monthly budget. Approved like any credit."""
+    entry = ledger.create_goodwill(db, user, body.subscription_id, body.amount_minor, body.note,
+                                   body.incident_id, body.idempotency_key)
+    db.commit()
+    return entry

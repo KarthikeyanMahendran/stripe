@@ -9,7 +9,7 @@ from sqlalchemy import select
 from .db import session_factory
 from .errors import DomainError
 from .models import Incident, Provider, Subscription, now
-from .services import evaluation, monitoring, pipeline, settlement, webhooks
+from .services import alerts, evaluation, monitoring, pipeline, settlement, webhooks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("breachback")
@@ -67,6 +67,7 @@ def main():
                 with session_factory()() as db:
                     due = monitoring.due_endpoints(db)
                 list(pool.map(lambda item: _safely("probe", _probe, *item), due))
+                _safely("client alerts", alerts.deliver_due)
                 if time.monotonic() >= next_housekeeping:
                     housekeeping()
                     next_housekeeping = time.monotonic() + HOUSEKEEPING_SECONDS

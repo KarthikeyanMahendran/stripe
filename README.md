@@ -5,6 +5,7 @@ Turns approved SLA terms into invoice credits: monitor, verify the outage, calcu
 - `backend/` FastAPI, SQLAlchemy, PostgreSQL (Supabase)
 - `frontend/` React + Vite + TypeScript + Tailwind CSS (Provider Console & Customer Portal)
 - `docs/API.md` frontend integration guide, `docs/openapi.json` full schema
+- `docs/MARKETPLACE.md` marketplace adjustments: research, decision and what is built
 
 ## Setup
 
@@ -33,7 +34,8 @@ stripe listen --forward-to 127.0.0.1:8000/api/webhooks/stripe \
 
 Start the fake service before the worker, or the worker records a real outage for it.
 
-With all four running, `uv run python -m scripts.demo_flow` creates a sandbox invoice, causes an outage, approves the credit and settles it.
+With all four running, `uv run python -m scripts.demo_flow` runs the demo story: backtest, shadow mode, an outage with a
+signed client alert, the impact view, then SLA credit and goodwill settled on a sandbox invoice.
 
 ## Frontend (`frontend/`)
 
@@ -106,6 +108,8 @@ uv run alembic upgrade head
 - Threshold credits are created after the month closes; per-minute credits when an outage resolves.
 - Recalculation adds only the difference, so re-running never double-credits.
 - Every credit needs human approval. Extraction only proposes.
+- Founders can backtest with no account and run in shadow mode before any money moves or clients are told.
+- Clients never see internal incident notes. Goodwill is separate from contract credit and never clawed back.
 - BreachBack's ledger is the only compensation balance. Metronome is not used.
 
 ## Limits

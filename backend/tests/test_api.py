@@ -179,3 +179,19 @@ def test_bad_query_values_are_rejected(world, client):
     head = w.headers["admin"]
     assert client.get("/api/incidents?limit=-1", headers=head).status_code == 422
     assert client.get(f"/api/evaluations/preview?subscription_id={w.sub.id}&year=2026&month=13", headers=head).status_code == 422
+
+
+def test_paid_invoice_is_recorded_once_from_stripe(world, client, monkeypatch, stripe_fake):
+    w = world()
+    secret = f"whsec_{w.pid.hex}"
+    w.add(w.m.Integration(provider_id=w.pid, kind="stripe", secret_encrypted=encrypt("sk_test_x"),
+                          webhook_secret_encrypted=encrypt(secret)))
+    w.db.commit()
+    monkeypatch.setattr(settlement, "gateway_for", lambda db, provider_id: stripe_fake)
+    for event_id in ("evt_a", "evt_b"):  # two events for the same invoice
+        body = json.dumps({"id": f"{event_id}_{w.pid.hex}", "type": "invoice.paid",
+                           "data": {"object": {"id": "in_paid", "customer": w.customer.stripe_customer_id,
+                                               "amount_paid": 1}}})
+        client.post("/api/webhooks/stripe", content=body, headers=signed(body, secret))
+    [payment] = client.get("/api/payments", headers=w.headers["viewer"]).json()
+    assert payment["amount_paid_minor"] == 500000  # from Stripe, not the webhook body

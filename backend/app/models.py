@@ -42,6 +42,8 @@ class Provider(Base):
     __tablename__ = "providers"
     id: Mapped[uuid.UUID] = pk()
     name: Mapped[str]
+    shadow_mode: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    goodwill_budget: Mapped[dict] = mapped_column(default=dict, server_default=text("'{}'::jsonb"))  # currency: monthly minor
     created_at: Mapped[datetime] = created()
 
 
@@ -155,7 +157,8 @@ class Incident(Tenant, Base):
     started_at: Mapped[datetime]
     ended_at: Mapped[datetime | None]
     source: Mapped[str] = mapped_column(default="probe")
-    summary: Mapped[str] = mapped_column(default="")
+    summary: Mapped[str] = mapped_column(default="")  # internal
+    client_message: Mapped[str] = mapped_column(default="", server_default="")
 
 
 class IncidentEvent(Tenant, Base):
@@ -185,6 +188,12 @@ class Customer(Tenant, Base):
     name: Mapped[str]
     email: Mapped[str]
     stripe_customer_id: Mapped[str | None]
+    alert_webhook_url: Mapped[str | None]
+    alert_secret_encrypted: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def alert_webhook_configured(self) -> bool:
+        return bool(self.alert_webhook_url)
 
 
 class Subscription(Tenant, Base):
@@ -294,6 +303,8 @@ class CreditEntry(Tenant, Base):
     }
     extra = (
         one_of("entry_type", "credit", "adjustment", "reversal"),
+        one_of("kind", "sla", "goodwill"),
+        CheckConstraint("kind = 'goodwill' or rule_version_id is not null", name="rule_required"),
         UniqueConstraint("reverses_id"),
         one_of("status", "pending_approval", "approved", "applied", "rejected", "superseded", "settlement_failed", "expired"),
         CheckConstraint("amount_minor <> 0", name="nonzero"),
@@ -304,7 +315,8 @@ class CreditEntry(Tenant, Base):
     subscription_id: Mapped[uuid.UUID]
     service_id: Mapped[uuid.UUID]
     incident_id: Mapped[uuid.UUID | None]
-    rule_version_id: Mapped[uuid.UUID]
+    rule_version_id: Mapped[uuid.UUID | None]
+    kind: Mapped[str] = mapped_column(default="sla", server_default="sla")
     entry_type: Mapped[str] = mapped_column(default="credit")
     reverses_id: Mapped[uuid.UUID | None]
     currency: Mapped[str] = mapped_column(String(3))
@@ -331,6 +343,26 @@ class CreditIncident(Base):
     provider_id: Mapped[uuid.UUID]
     credit_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     incident_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+
+
+class ClientAlert(Tenant, Base):
+    __tablename__ = "client_alerts"
+    refs = {"customer_id": "customers", "incident_id": "incidents"}
+    extra = (
+        UniqueConstraint("customer_id", "incident_id", "kind"),
+        one_of("kind", "incident_confirmed", "incident_resolved"),
+        one_of("status", "pending", "sent", "failed", "not_configured", "suppressed"),
+        Index("ix_client_alerts_due", "status", "next_attempt_at"),
+    )
+    customer_id: Mapped[uuid.UUID]
+    incident_id: Mapped[uuid.UUID]
+    kind: Mapped[str]
+    payload: Mapped[dict]
+    status: Mapped[str]
+    attempts: Mapped[int] = mapped_column(default=0)
+    next_attempt_at: Mapped[datetime | None]
+    sent_at: Mapped[datetime | None]
+    last_error: Mapped[str | None]
 
 
 class Integration(Tenant, Base):
@@ -373,3 +405,84 @@ class Notification(Tenant, Base):
     kind: Mapped[str]
     message: Mapped[str]
     read_at: Mapped[datetime | None]
+
+
+class Policy(Tenant, Base):
+    """A marketplace's cost-allocation policy. Changes are new versions."""
+    __tablename__ = "policies"
+    extra = (UniqueConstraint("provider_id", "name"),)
+    name: Mapped[str]
+
+
+class PolicyVersion(Tenant, Base):
+    __tablename__ = "policy_versions"
+    refs = {"policy_id": "policies"}
+    extra = (UniqueConstraint("policy_id", "version"), one_of("status", "draft", "approved", "rejected"))
+    policy_id: Mapped[uuid.UUID]
+    version: Mapped[int]
+    terms: Mapped[dict]
+    status: Mapped[str] = mapped_column(default="draft")
+    effective_from: Mapped[datetime]
+    approved_by: Mapped[uuid.UUID | None]
+    approved_at: Mapped[datetime | None]
+
+
+class MarketplaceEvent(Tenant, Base):
+    __tablename__ = "marketplace_events"
+    refs = {"policy_id": "policies"}
+    extra = (UniqueConstraint("provider_id", "external_id"),)
+    policy_id: Mapped[uuid.UUID]
+    external_id: Mapped[str]
+    event_type: Mapped[str]
+    occurred_at: Mapped[datetime]
+    facts: Mapped[dict]
+    parties: Mapped[dict]  # role: the platform's id for that party
+    evidence: Mapped[list] = mapped_column(default=list)
+
+
+class Adjustment(Tenant, Base):
+    __tablename__ = "adjustments"
+    refs = {"event_id": "marketplace_events", "policy_version_id": "policy_versions"}
+    extra = (
+        UniqueConstraint("event_id"),
+        one_of("decision", "adjust", "no_charge", "no_rule", "needs_review"),
+        one_of("status", "needs_review", "pending_approval", "approved", "rejected", "not_required"),
+        CheckConstraint("total_minor >= 0", name="total"),
+    )
+    event_id: Mapped[uuid.UUID]
+    policy_version_id: Mapped[uuid.UUID | None]
+    decision: Mapped[str]
+    rule_id: Mapped[str | None]
+    currency: Mapped[str] = mapped_column(String(3))
+    total_minor: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str]
+    snapshot: Mapped[dict]
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+
+
+class AdjustmentLeg(Tenant, Base):
+    __tablename__ = "adjustment_legs"
+    refs = {"adjustment_id": "adjustments"}
+    extra = (CheckConstraint("amount_minor > 0", name="positive"), CheckConstraint("payer_role <> payee_role", name="distinct"))
+    adjustment_id: Mapped[uuid.UUID]
+    payer_role: Mapped[str]
+    payer_ref: Mapped[str | None]  # null for the platform
+    payee_role: Mapped[str]
+    payee_ref: Mapped[str | None]
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    label: Mapped[str]
+
+
+class Payment(Tenant, Base):
+    """A customer's paid Stripe invoice, read back from Stripe."""
+    __tablename__ = "payments"
+    refs = {"customer_id": "customers"}
+    extra = (UniqueConstraint("provider_id", "stripe_invoice_id"),)
+    customer_id: Mapped[uuid.UUID]
+    stripe_invoice_id: Mapped[str]
+    stripe_subscription_id: Mapped[str | None]
+    currency: Mapped[str] = mapped_column(String(3))
+    amount_paid_minor: Mapped[int] = mapped_column(BigInteger)
+    paid_at: Mapped[datetime]

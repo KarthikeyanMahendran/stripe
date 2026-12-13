@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 
 from ..errors import DomainError, conflict, invalid
-from ..models import AuditLog, Component, Customer, Notification, Service, Subscription, User, now
+from ..models import AuditLog, Component, Customer, Notification, Payment, Service, Subscription, User, now
 from ..security import hash_password, make_token, verify_password
 from ..services.common import audit, owned
 from .deps import DB, Admin, Limit, Staff, current_user
@@ -105,3 +105,15 @@ def audit_logs(db: DB, user: Staff, entity_id: Id | None = None, limit: Limit = 
     if entity_id:
         query = query.where(AuditLog.entity_id == entity_id)
     return list(db.scalars(query.order_by(AuditLog.created_at.desc()).limit(limit)))
+
+
+@router.get("/payments", tags=["customers"])
+def list_payments(db: DB, user: Staff, customer_id: Id | None = None, limit: Limit = 100) -> list[dict]:
+    """Paid Stripe invoices, recorded from webhooks."""
+    query = select(Payment).where(Payment.provider_id == user.provider_id)
+    if customer_id:
+        query = query.where(Payment.customer_id == customer_id)
+    rows = db.scalars(query.order_by(Payment.paid_at.desc()).limit(limit))
+    return [{"id": p.id, "customer_id": p.customer_id, "stripe_invoice_id": p.stripe_invoice_id,
+             "stripe_subscription_id": p.stripe_subscription_id, "currency": p.currency,
+             "amount_paid_minor": p.amount_paid_minor, "paid_at": p.paid_at} for p in rows]

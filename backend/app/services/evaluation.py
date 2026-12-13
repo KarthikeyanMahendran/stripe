@@ -75,7 +75,7 @@ def evaluate(db: Session, provider_id, subscription_id, year: int, month: int, a
     period = date(year, month, 1)
     annual_used = db.scalar(select(func.coalesce(func.sum(CreditEntry.amount_minor), 0)).where(
         CreditEntry.provider_id == provider_id, CreditEntry.subscription_id == sub.id,
-        CreditEntry.status.in_(GRANTED), CreditEntry.period_start >= date(year, 1, 1),
+        CreditEntry.status.in_(GRANTED), CreditEntry.kind == "sla", CreditEntry.period_start >= date(year, 1, 1),
         CreditEntry.period_start <= date(year, 12, 1), CreditEntry.period_start != period))
     result = calculate(
         terms, year, month, [Outage(str(i.id), i.started_at, i.ended_at or now()) for i in incidents],
@@ -85,7 +85,7 @@ def evaluate(db: Session, provider_id, subscription_id, year: int, month: int, a
 
     entries = list(db.scalars(select(CreditEntry).where(
         CreditEntry.provider_id == provider_id, CreditEntry.subscription_id == sub.id,
-        CreditEntry.period_start == period).with_for_update()))
+        CreditEntry.period_start == period, CreditEntry.kind == "sla").with_for_update()))
 
     def recorded():
         # Reversals are excluded so a reversed credit is not issued again.

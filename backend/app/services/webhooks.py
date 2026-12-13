@@ -4,11 +4,27 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Customer, Integration, WebhookEvent
+from datetime import UTC, datetime
+
+from ..models import Customer, Integration, Payment, WebhookEvent, now
 from . import settlement
 
 log = logging.getLogger("breachback")
 RELEVANT = ("invoice.", "credit_note.", "invoiceitem.")
+PAID = ("invoice.paid", "invoice.payment_succeeded")
+
+
+def record_payment(db: Session, provider_id, customer_id, gateway, invoice_id: str):
+    """Reads the invoice from Stripe; the webhook body is never trusted for amounts."""
+    invoice = gateway.get_invoice(invoice_id)
+    if invoice["status"] != "paid" or db.scalar(select(Payment.id).where(
+            Payment.provider_id == provider_id, Payment.stripe_invoice_id == invoice["id"])):
+        return
+    paid_at = datetime.fromtimestamp(invoice["paid_at"], UTC) if invoice["paid_at"] else now()
+    db.add(Payment(provider_id=provider_id, customer_id=customer_id, stripe_invoice_id=invoice["id"],
+                   stripe_subscription_id=invoice["subscription"], currency=invoice["currency"],
+                   amount_paid_minor=invoice["amount_paid"], paid_at=paid_at))
+    db.flush()
 
 
 def store(db: Session, provider_id, event: dict) -> tuple[WebhookEvent, bool]:
@@ -42,6 +58,8 @@ def process(db: Session, row: WebhookEvent, gateway=None):
                     db.commit()
                     return
             gateway = gateway or settlement.gateway_for(db, row.provider_id)
+            if row.type in PAID and customer_id and row.payload.get("object_id"):
+                record_payment(db, row.provider_id, customer_id, gateway, row.payload["object_id"])
             counts = settlement.reconcile(db, row.provider_id, gateway, customer_id)
             row.status = "failed" if counts["errors"] else "processed"
         row.error = None

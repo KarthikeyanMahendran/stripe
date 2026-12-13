@@ -1,12 +1,14 @@
+import uuid
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..errors import DomainError, conflict, invalid
-from ..models import Approval, CreditEntry, CreditIncident, User, now
-from .common import audit, owned
+from ..models import Approval, CreditEntry, CreditIncident, Incident, Provider, Subscription, User, now
+from .common import audit, notify, owned
+from .evaluation import GRANTED
 
 
 def _record(db, entry, user: User, decision: str, note: str):
@@ -18,7 +20,7 @@ def _record(db, entry, user: User, decision: str, note: str):
 def _approve(entry: CreditEntry):
     entry.status = "approved"
     entry.approved_at = now()
-    days = entry.snapshot["terms"].get("expiry_days")
+    days = entry.snapshot.get("terms", {}).get("expiry_days")
     if days and entry.amount_minor > 0:
         entry.expires_at = entry.approved_at + timedelta(days=days)
 
@@ -68,9 +70,9 @@ def reverse(db: Session, user: User, credit_id, note: str) -> CreditEntry:
     reversal = CreditEntry(
         provider_id=entry.provider_id, customer_id=entry.customer_id, subscription_id=entry.subscription_id,
         service_id=entry.service_id, incident_id=entry.incident_id, rule_version_id=entry.rule_version_id,
-        entry_type="reversal", reverses_id=entry.id, currency=entry.currency, amount_minor=-entry.amount_minor,
+        kind=entry.kind, entry_type="reversal", reverses_id=entry.id, currency=entry.currency, amount_minor=-entry.amount_minor,
         period_start=entry.period_start, idempotency_key=f"reversal:{entry.id}",
-        snapshot={"terms": entry.snapshot["terms"], "reverses": str(entry.id), "note": note},
+        snapshot={"terms": entry.snapshot.get("terms", {}), "kind": entry.kind, "reverses": str(entry.id), "note": note},
     )
     _approve(reversal)
     db.add(reversal)
@@ -79,3 +81,40 @@ def reverse(db: Session, user: User, credit_id, note: str) -> CreditEntry:
         db.add(CreditIncident(provider_id=entry.provider_id, credit_id=reversal.id, incident_id=entry.incident_id))
     _record(db, reversal, user, "approved", note)
     return reversal
+
+
+def create_goodwill(db: Session, user: User, subscription_id, amount_minor: int, note: str,
+                    incident_id=None, idempotency_key: str | None = None) -> CreditEntry:
+    """Optional extra beyond the contract, within the provider's monthly budget. Still needs approval."""
+    provider = db.scalar(select(Provider).where(Provider.id == user.provider_id).with_for_update())
+    sub = owned(db, Subscription, provider.id, subscription_id)
+    key = f"goodwill:{idempotency_key or uuid.uuid4()}"
+    existing = db.scalar(select(CreditEntry).where(CreditEntry.provider_id == provider.id,
+                                                   CreditEntry.idempotency_key == key))
+    if existing:
+        return existing
+    if incident_id and owned(db, Incident, provider.id, incident_id).service_id != sub.service_id:
+        raise invalid("incident", "incident is for another service")
+    budget = provider.goodwill_budget.get(sub.currency, 0)
+    if not budget:
+        raise conflict("no_goodwill_budget", f"set a monthly goodwill budget for {sub.currency} first")
+    month = now().date().replace(day=1)
+    used = db.scalar(select(func.coalesce(func.sum(CreditEntry.amount_minor), 0)).where(
+        CreditEntry.provider_id == provider.id, CreditEntry.kind == "goodwill", CreditEntry.currency == sub.currency,
+        CreditEntry.period_start == month, CreditEntry.status.in_(GRANTED)))
+    if used + amount_minor > budget:
+        raise conflict("goodwill_budget_exceeded", f"{max(0, budget - used)} {sub.currency} minor units left this month")
+    entry = CreditEntry(
+        provider_id=provider.id, customer_id=sub.customer_id, subscription_id=sub.id, service_id=sub.service_id,
+        incident_id=incident_id, rule_version_id=None, kind="goodwill", entry_type="credit", currency=sub.currency,
+        amount_minor=amount_minor, period_start=month, idempotency_key=key,
+        snapshot={"kind": "goodwill", "note": note, "budget_minor": budget, "budget_used_before_minor": int(used)},
+    )
+    db.add(entry)
+    db.flush()
+    if incident_id:
+        db.add(CreditIncident(provider_id=provider.id, credit_id=entry.id, incident_id=incident_id))
+    audit(db, provider.id, user.id, "goodwill.created", entry, {"amount_minor": amount_minor, "note": note})
+    notify(db, provider.id, "goodwill_pending", f"Goodwill of {amount_minor} {sub.currency} minor units awaits approval",
+           sub.customer_id)
+    return entry

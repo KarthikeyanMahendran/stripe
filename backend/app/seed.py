@@ -48,7 +48,7 @@ def main():
         if db.scalar(select(Provider.id).where(Provider.name == PROVIDER)):
             print("demo data already present")
             return
-        provider = Provider(name=PROVIDER)
+        provider = Provider(name=PROVIDER, goodwill_budget={"inr": 200_000})
         db.add(provider)
         db.flush()
         pid = provider.id

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
-from .api import accounts, credits, integrations, monitoring, portal, sla
+from .api import accounts, backtest, credits, integrations, monitoring, policies, portal, settings as provider_settings, sla
 from .config import settings
 from .errors import DomainError
 
@@ -16,7 +16,7 @@ log = logging.getLogger("breachback")
 app = FastAPI(title="BreachBack API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings().cors_origins.split(",")],
                    allow_methods=["*"], allow_headers=["authorization", "content-type"])
-for module in (accounts, monitoring, sla, credits, integrations, portal):
+for module in (accounts, monitoring, sla, credits, integrations, portal, backtest, provider_settings, policies):
     app.include_router(module.router)
 
 

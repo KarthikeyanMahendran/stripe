@@ -46,6 +46,8 @@ Base URL: `http://127.0.0.1:8000`. Full schemas: `openapi.json`, or `/docs` on a
 | Settlement | `processing` `applied` `failed` `voided` |
 | Rule version | `draft` `approved` `rejected` |
 | Endpoint health | `unknown` `healthy` `unhealthy` |
+| Credit kind | `sla` (from the contract) or `goodwill` (optional extra) |
+| Client alert | `pending` `sent` `failed` `not_configured` (no webhook; portal only) `suppressed` (shadow mode) |
 
 `not_eligible` is not a stored credit: an incident that earns nothing has no credit entry.
 
@@ -63,7 +65,14 @@ Base URL: `http://127.0.0.1:8000`. Full schemas: `openapi.json`, or `/docs` on a
 | Accounts | `GET,POST /api/customers`, `GET,POST /api/subscriptions`, `POST /api/users`, `GET /api/auth/me` |
 | Activity | `GET /api/notifications`, `POST /api/notifications/{id}/read`, `GET /api/audit-logs` |
 | Integrations | `GET /api/integrations`, `POST /api/integrations/stripe/connect`, `POST /api/webhooks/stripe` |
-| Portal | `GET /api/portal/status`, `incidents`, `credits`, `invoices` |
+| Portal | `GET /api/portal/status`, `incidents`, `alerts`, `credits`, `invoices` |
+| Backtest | `POST /api/backtest` (no sign-in) |
+| Settings | `GET,PUT /api/settings` |
+| Client alerts | `PUT /api/customers/{id}/alert-webhook`, `GET /api/alerts`, `POST /api/incidents/{id}/client-message` |
+| Impact | `GET /api/incidents/{id}/impact` |
+| Goodwill | `POST /api/goodwill`, then approve like any credit; `GET /api/credits?kind=goodwill` |
+| Payments | `GET /api/payments` (paid Stripe invoices, recorded from `invoice.paid` webhooks) |
+| Marketplace | `POST /api/policies/simulate` (no sign-in), `GET,POST /api/policies`, `POST /api/policies/{id}/versions`, `POST /api/policies/{id}/approve`, `GET,POST /api/events`, `POST /api/events/{id}/facts`, `GET /api/adjustments`, `GET /api/adjustments/{id}`, `POST .../approve`, `reject` |
 
 ## Examples
 
@@ -124,9 +133,82 @@ A batch in `processing` is retried automatically; do not settle it again.
 
 Contract upload is `multipart/form-data` with `title`, `service_id`, optional `customer_id`, `contract_id` (amendment) and `file` (PDF, DOCX, TXT, 10 MB). Extraction returns `fields` (value, clause, page, quote, confidence), `proposed_terms`, `missing`, `ambiguities` and `problems`. Prefill the rule form from `proposed_terms` and have a person confirm it.
 
+## Trust and client features
+
+**Backtest** lets a founder try BreachBack before connecting anything. No sign-in, nothing stored. Up to 50 clients,
+500 outages, 36 months.
+
+```json
+POST /api/backtest
+{ "terms": { "currency": "inr", "timezone": "Asia/Kolkata", "per_minute": { "rate_minor": "5000" } },
+  "clients": [{ "name": "Acme", "monthly_fee_minor": 500000 }],
+  "outages": [{ "start": "2026-11-03T10:00:00+05:30", "end": "2026-11-03T10:12:00+05:30" }],
+  "maintenance": [] }
+```
+```json
+{ "currency": "inr", "total_minor": 60000, "notes": ["Nothing was stored.", "..."],
+  "clients": [{ "name": "Acme", "total_minor": 60000,
+    "months": [{ "year": 2026, "month": 11, "amount_minor": 60000, "availability_percent": "99.972222",
+                 "eligible_downtime_seconds": "720", "caps_applied": [], "incidents_counted": 1, "incidents_excluded": 0 }] }] }
+```
+
+**Shadow mode** (`PUT /api/settings {"shadow_mode": true}`, admin) monitors and calculates but blocks settlement
+(`409 shadow_mode`) and sends no client alerts (they are stored as `suppressed`).
+
+**Client alerts** go out when an incident is confirmed and when it is resolved, once per client per state.
+Set a client's webhook with `PUT /api/customers/{id}/alert-webhook {"url": "https://..."}`; the response holds
+`signing_secret` once. Send `{"url": null}` to stop. Each delivery is a JSON POST:
+
+```json
+{ "id": "<alert uuid>", "created_at": "...", "type": "incident.confirmed", "incident_id": "<uuid>",
+  "service": "Demo API", "started_at": "...", "ended_at": null, "message": "We have confirmed a disruption..." }
+```
+
+Verify the `breachback-signature: t=<unix>,v1=<hex>` header: HMAC-SHA256 of `"<t>.<raw body>"` with the secret.
+Non-2xx replies are retried with backoff, up to 8 attempts. Clients without a webhook still see alerts in the portal.
+
+The message is the incident's `client_message`, or a default. Set it with `client_message` on report, verify and
+resolve, or `POST /api/incidents/{id}/client-message`. The internal `summary` is never shown to clients;
+`/api/portal/incidents` returns the client message in `summary`.
+
+**Impact** (`GET /api/incidents/{id}/impact`) lists each affected client with yearly revenue, the month's
+estimated credit so far (all incidents that month), SLA credit and goodwill linked to this incident, and alert status,
+plus totals per currency.
+
+**Goodwill** is optional credit beyond the contract:
+
+```json
+POST /api/goodwill
+{ "subscription_id": "<uuid>", "incident_id": "<uuid>", "amount_minor": 50000, "note": "Sorry for the disruption",
+  "idempotency_key": "optional, makes retries safe" }
+```
+
+It needs a monthly budget for the currency (`PUT /api/settings {"goodwill_budget": {"inr": 200000}}`), else
+`409 no_goodwill_budget`; going over gives `409 goodwill_budget_exceeded`. It is created `pending_approval`, has
+`kind: "goodwill"` and `rule_version_id: null`, never counts toward contract caps, is not touched by recalculation,
+and settles as a separate invoice line labelled "Goodwill credit".
+
+## Marketplace adjustments
+
+See `MARKETPLACE.md` for the model. Send an event (admin); a repeat `external_id` returns the original:
+
+```json
+POST /api/events
+{ "policy_id": "<uuid>", "external_id": "trip-1001", "event_type": "rider_cancelled",
+  "occurred_at": "2026-12-13T10:00:00+05:30",
+  "facts": { "minutes_since_accept": 8, "driver_late_minutes": 0, "fare_minor": 30000 },
+  "parties": { "rider": "rider_42", "driver": "driver_7" } }
+```
+
+The response includes `adjustment`: `decision` (`adjust` `no_charge` `no_rule` `needs_review`), `status`
+(`needs_review` `pending_approval` `approved` `rejected` `not_required`), `snapshot.explanation`, `snapshot.net`
+(sums to zero) and `legs` (`payer_role`, `payer_ref`, `payee_role`, `payee_ref`, `amount_minor`, `label`).
+For `needs_review`, `snapshot.missing` names the facts to send with `POST /api/events/{id}/facts`; facts already
+recorded cannot change. Adjustments are decisions only: no money moves yet.
+
 ## Demo data
 
-Provider "Demo Provider"; users `admin@`, `finance@`, `viewer@`, `customer@demo.example.com`; customer "Acme Demo Ltd"; services "Demo API" (per-minute) and "Demo Billing" (monthly threshold). All rates are made up.
+Provider "Demo Provider" (goodwill budget ₹2,000/month on fresh seeds); users `admin@`, `finance@`, `viewer@`, `customer@demo.example.com`; customer "Acme Demo Ltd"; services "Demo API" (per-minute) and "Demo Billing" (monthly threshold). All rates are made up.
 
 ## Not implemented
 

@@ -39,6 +39,14 @@ class StripeGateway:
         found = _call(self.client.invoices.list, {"customer": customer, "limit": 30}).data
         return [{k: getattr(i, k, None) for k in keys} for i in found]
 
+    def get_invoice(self, invoice_id: str) -> dict:
+        invoice = _call(self.client.invoices.retrieve, invoice_id)
+        subscription = getattr(invoice, "subscription", None)
+        paid_at = getattr(getattr(invoice, "status_transitions", None), "paid_at", None)
+        return {"id": invoice.id, "customer": invoice.customer, "status": invoice.status, "currency": invoice.currency,
+                "amount_paid": invoice.amount_paid, "paid_at": paid_at,
+                "subscription": subscription if isinstance(subscription, str) or subscription is None else subscription.id}
+
     def _invoices(self, customer, currency, subscription, status):
         params = {"customer": customer, "status": status, "limit": 20}
         if subscription:

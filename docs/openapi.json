@@ -466,6 +466,79 @@
         }
       }
     },
+    "/api/payments": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "List Payments",
+        "description": "Paid Stripe invoices, recorded from webhooks.",
+        "operationId": "list_payments_api_payments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response List Payments Api Payments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/services": {
       "get": {
         "tags": [
@@ -1162,6 +1235,114 @@
         }
       }
     },
+    "/api/incidents/{incident_id}/client-message": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Set Client Message",
+        "description": "What clients see in alerts and the portal. Alerts already sent keep their text.",
+        "operationId": "set_client_message_api_incidents__incident_id__client_message_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientMessageIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}/impact": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Incident Impact",
+        "description": "Affected clients, revenue at risk, and credit and goodwill so far. Writes nothing.",
+        "operationId": "incident_impact_api_incidents__incident_id__impact_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/contracts": {
       "get": {
         "tags": [
@@ -1619,6 +1800,26 @@
               "minimum": 1,
               "default": 200,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sla",
+                    "goodwill"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
             }
           }
         ],
@@ -2197,6 +2398,53 @@
         ]
       }
     },
+    "/api/goodwill": {
+      "post": {
+        "tags": [
+          "credits"
+        ],
+        "summary": "Create Goodwill",
+        "description": "Optional credit beyond the contract, within the monthly budget. Approved like any credit.",
+        "operationId": "create_goodwill_api_goodwill_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoodwillIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/integrations": {
       "get": {
         "tags": [
@@ -2364,10 +2612,40 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/IncidentOut"
+                    "$ref": "#/components/schemas/PortalIncident"
                   },
                   "type": "array",
                   "title": "Response Incidents Api Portal Incidents Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/portal/alerts": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Client Alerts",
+        "operationId": "client_alerts_api_portal_alerts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PortalAlert"
+                  },
+                  "type": "array",
+                  "title": "Response Client Alerts Api Portal Alerts Get"
                 }
               }
             }
@@ -2439,6 +2717,891 @@
         ]
       }
     },
+    "/api/backtest": {
+      "post": {
+        "tags": [
+          "backtest"
+        ],
+        "summary": "Backtest",
+        "operationId": "backtest_api_backtest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacktestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Settings",
+        "operationId": "get_settings_api_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Update Settings",
+        "description": "Shadow mode blocks settlement and sends no client alerts. Budget is per currency per month.",
+        "operationId": "update_settings_api_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/customers/{customer_id}/alert-webhook": {
+      "put": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Set Alert Webhook",
+        "description": "Sets or clears where a client's alerts go. A new signing secret is returned once.",
+        "operationId": "set_alert_webhook_api_customers__customer_id__alert_webhook_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertWebhookIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertWebhookOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "List Alerts",
+        "operationId": "list_alerts_api_alerts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientAlertOut"
+                  },
+                  "title": "Response List Alerts Api Alerts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policies/simulate": {
+      "post": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Simulate",
+        "description": "Try a policy on one event. No sign-in; nothing stored.",
+        "operationId": "simulate_api_policies_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Simulate Api Policies Simulate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policies": {
+      "get": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "List Policies",
+        "operationId": "list_policies_api_policies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PolicyOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Policies Api Policies Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Create Policy",
+        "operationId": "create_policy_api_policies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/policies/{policy_id}/versions": {
+      "post": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Create Policy Version",
+        "operationId": "create_policy_version_api_policies__policy_id__versions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policy_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Policy Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyVersionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyVersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policies/{policy_id}/approve": {
+      "post": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Approve Policy",
+        "description": "Approves or rejects a draft; the latest draft unless version_id is given.",
+        "operationId": "approve_policy_api_policies__policy_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policy_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Policy Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyVersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events": {
+      "post": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Record Event",
+        "description": "Idempotent on external_id: a repeat returns the original; different details give 409.",
+        "operationId": "record_event_api_events_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "List Events",
+        "operationId": "list_events_api_events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventOut"
+                  },
+                  "title": "Response List Events Api Events Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/facts": {
+      "post": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Add Facts",
+        "operationId": "add_facts_api_events__event_id__facts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustmentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/adjustments": {
+      "get": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "List Adjustments",
+        "operationId": "list_adjustments_api_adjustments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdjustmentOut"
+                  },
+                  "title": "Response List Adjustments Api Adjustments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/adjustments/{adjustment_id}": {
+      "get": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Get Adjustment",
+        "operationId": "get_adjustment_api_adjustments__adjustment_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "adjustment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Adjustment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustmentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/adjustments/{adjustment_id}/approve": {
+      "post": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Approve Adjustment",
+        "operationId": "approve_adjustment_api_adjustments__adjustment_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "adjustment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Adjustment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustmentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/adjustments/{adjustment_id}/reject": {
+      "post": {
+        "tags": [
+          "marketplace"
+        ],
+        "summary": "Reject Adjustment",
+        "operationId": "reject_adjustment_api_adjustments__adjustment_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "adjustment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Adjustment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustmentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -2465,6 +3628,261 @@
   },
   "components": {
     "schemas": {
+      "AdjustmentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "policy_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version Id"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "total_minor": {
+            "type": "integer",
+            "title": "Total Minor"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "snapshot": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Snapshot"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/LegOut"
+            },
+            "type": "array",
+            "title": "Legs",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_id",
+          "policy_version_id",
+          "decision",
+          "rule_id",
+          "currency",
+          "total_minor",
+          "status",
+          "snapshot",
+          "decided_by",
+          "decided_at",
+          "created_at"
+        ],
+        "title": "AdjustmentOut"
+      },
+      "AlertWebhookIn": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AlertWebhookIn"
+      },
+      "AlertWebhookOut": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "signing_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "signing_secret"
+        ],
+        "title": "AlertWebhookOut"
+      },
+      "Amount": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "percent",
+              "difference"
+            ],
+            "title": "Type"
+          },
+          "minor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minor"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "minus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minus"
+          },
+          "cap_minor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Minor"
+          },
+          "floor_minor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Minor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "Amount"
+      },
       "AuditOut": {
         "properties": {
           "actor_user_id": {
@@ -2513,6 +3931,81 @@
           "created_at"
         ],
         "title": "AuditOut"
+      },
+      "BacktestIn": {
+        "properties": {
+          "terms": {
+            "$ref": "#/components/schemas/SlaTerms"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/Client"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Clients"
+          },
+          "outages": {
+            "items": {
+              "$ref": "#/components/schemas/app__api__backtest__Window"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Outages"
+          },
+          "maintenance": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedWindow"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Maintenance",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "terms",
+          "clients",
+          "outages"
+        ],
+        "title": "BacktestIn"
+      },
+      "BacktestOut": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "total_minor": {
+            "type": "integer",
+            "title": "Total Minor"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/ClientResult"
+            },
+            "type": "array",
+            "title": "Clients"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "total_minor",
+          "clients",
+          "notes"
+        ],
+        "title": "BacktestOut"
       },
       "BatchOut": {
         "properties": {
@@ -2739,6 +4232,164 @@
         "type": "object",
         "title": "Caps"
       },
+      "Client": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "monthly_fee_minor": {
+            "type": "integer",
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Monthly Fee Minor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "monthly_fee_minor"
+        ],
+        "title": "Client"
+      },
+      "ClientAlertOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "incident_confirmed",
+              "incident_resolved"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "sent",
+              "failed",
+              "not_configured",
+              "suppressed"
+            ],
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "customer_id",
+          "incident_id",
+          "kind",
+          "status",
+          "attempts",
+          "last_error",
+          "payload",
+          "created_at",
+          "sent_at"
+        ],
+        "title": "ClientAlertOut"
+      },
+      "ClientMessageIn": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ClientMessageIn"
+      },
+      "ClientResult": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "monthly_fee_minor": {
+            "type": "integer",
+            "title": "Monthly Fee Minor"
+          },
+          "total_minor": {
+            "type": "integer",
+            "title": "Total Minor"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/Month"
+            },
+            "type": "array",
+            "title": "Months"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "monthly_fee_minor",
+          "total_minor",
+          "months"
+        ],
+        "title": "ClientResult"
+      },
       "ComponentOut": {
         "properties": {
           "id": {
@@ -2769,6 +4420,50 @@
           "region"
         ],
         "title": "ComponentOut"
+      },
+      "Condition": {
+        "properties": {
+          "fact": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Fact"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "eq",
+              "ne",
+              "lt",
+              "lte",
+              "gt",
+              "gte"
+            ],
+            "title": "Op"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact",
+          "op",
+          "value"
+        ],
+        "title": "Condition"
       },
       "ContractOut": {
         "properties": {
@@ -2901,7 +4596,7 @@
           "weekly": {
             "additionalProperties": {
               "items": {
-                "$ref": "#/components/schemas/Window"
+                "$ref": "#/components/schemas/app__engine__terms__Window"
               },
               "type": "array"
             },
@@ -2969,9 +4664,25 @@
             "title": "Incident Id"
           },
           "rule_version_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Rule Version Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sla",
+              "goodwill"
+            ],
+            "title": "Kind",
+            "default": "sla"
           },
           "entry_type": {
             "type": "string",
@@ -3199,9 +4910,25 @@
             "title": "Incident Id"
           },
           "rule_version_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Rule Version Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sla",
+              "goodwill"
+            ],
+            "title": "Kind",
+            "default": "sla"
           },
           "entry_type": {
             "type": "string",
@@ -3413,6 +5140,11 @@
               }
             ],
             "title": "Stripe Customer Id"
+          },
+          "alert_webhook_configured": {
+            "type": "boolean",
+            "title": "Alert Webhook Configured",
+            "default": false
           }
         },
         "type": "object",
@@ -3737,6 +5469,148 @@
         ],
         "title": "EvaluationOut"
       },
+      "EventIn": {
+        "properties": {
+          "policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Policy Id"
+          },
+          "external_id": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "External Id"
+          },
+          "event_type": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,64}$",
+            "title": "Event Type"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "facts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "title": "Facts"
+          },
+          "parties": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 10,
+            "title": "Parties"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Evidence",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "policy_id",
+          "external_id",
+          "event_type",
+          "occurred_at",
+          "facts",
+          "parties"
+        ],
+        "title": "EventIn"
+      },
+      "EventOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Policy Id"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "event_type": {
+            "type": "string",
+            "title": "Event Type"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "facts": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Facts"
+          },
+          "parties": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parties"
+          },
+          "evidence": {
+            "items": {},
+            "type": "array",
+            "title": "Evidence"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "adjustment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdjustmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "policy_id",
+          "external_id",
+          "event_type",
+          "occurred_at",
+          "facts",
+          "parties",
+          "evidence",
+          "created_at"
+        ],
+        "title": "EventOut"
+      },
       "ExtractionOut": {
         "properties": {
           "contract_version_id": {
@@ -3774,6 +5648,87 @@
         ],
         "title": "ExtractionOut"
       },
+      "FactsIn": {
+        "properties": {
+          "facts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "minProperties": 1,
+            "title": "Facts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "facts"
+        ],
+        "title": "FactsIn"
+      },
+      "GoodwillIn": {
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subscription Id"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Minor"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Note"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "subscription_id",
+          "amount_minor",
+          "note"
+        ],
+        "title": "GoodwillIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3786,6 +5741,192 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "ImpactClient": {
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "subscription_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subscription Id"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "monthly_fee_minor": {
+            "type": "integer",
+            "title": "Monthly Fee Minor"
+          },
+          "annual_revenue_minor": {
+            "type": "integer",
+            "title": "Annual Revenue Minor"
+          },
+          "estimated_period_credit_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Period Credit Minor"
+          },
+          "estimate_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Status"
+          },
+          "credit_recorded_minor": {
+            "type": "integer",
+            "title": "Credit Recorded Minor"
+          },
+          "goodwill_minor": {
+            "type": "integer",
+            "title": "Goodwill Minor"
+          },
+          "alert_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "customer_name",
+          "subscription_id",
+          "currency",
+          "monthly_fee_minor",
+          "annual_revenue_minor",
+          "estimated_period_credit_minor",
+          "estimate_status",
+          "credit_recorded_minor",
+          "goodwill_minor",
+          "alert_status"
+        ],
+        "title": "ImpactClient"
+      },
+      "ImpactOut": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "detected",
+              "verifying",
+              "confirmed",
+              "resolved",
+              "evaluated",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactClient"
+            },
+            "type": "array",
+            "title": "Clients"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactTotal"
+            },
+            "type": "array",
+            "title": "Totals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "status",
+          "started_at",
+          "ended_at",
+          "clients",
+          "totals"
+        ],
+        "title": "ImpactOut"
+      },
+      "ImpactTotal": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "clients": {
+            "type": "integer",
+            "title": "Clients"
+          },
+          "annual_revenue_minor": {
+            "type": "integer",
+            "title": "Annual Revenue Minor"
+          },
+          "estimated_period_credit_minor": {
+            "type": "integer",
+            "title": "Estimated Period Credit Minor"
+          },
+          "credit_recorded_minor": {
+            "type": "integer",
+            "title": "Credit Recorded Minor"
+          },
+          "goodwill_minor": {
+            "type": "integer",
+            "title": "Goodwill Minor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "clients",
+          "annual_revenue_minor",
+          "estimated_period_credit_minor",
+          "credit_recorded_minor",
+          "goodwill_minor"
+        ],
+        "title": "ImpactTotal"
       },
       "IncidentDetail": {
         "properties": {
@@ -3847,6 +5988,11 @@
           "summary": {
             "type": "string",
             "title": "Summary"
+          },
+          "client_message": {
+            "type": "string",
+            "title": "Client Message",
+            "default": ""
           },
           "events": {
             "items": {
@@ -3965,6 +6111,18 @@
             "type": "string",
             "minLength": 3,
             "title": "Note"
+          },
+          "client_message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Message"
           }
         },
         "additionalProperties": false,
@@ -4036,6 +6194,11 @@
           "summary": {
             "type": "string",
             "title": "Summary"
+          },
+          "client_message": {
+            "type": "string",
+            "title": "Client Message",
+            "default": ""
           }
         },
         "type": "object",
@@ -4080,6 +6243,105 @@
           "webhook_configured"
         ],
         "title": "IntegrationOut"
+      },
+      "Leg": {
+        "properties": {
+          "payer": {
+            "type": "string",
+            "enum": [
+              "rider",
+              "driver",
+              "merchant",
+              "platform"
+            ],
+            "title": "Payer"
+          },
+          "payee": {
+            "type": "string",
+            "enum": [
+              "rider",
+              "driver",
+              "merchant",
+              "platform"
+            ],
+            "title": "Payee"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "payer",
+          "payee",
+          "amount",
+          "label"
+        ],
+        "title": "Leg"
+      },
+      "LegOut": {
+        "properties": {
+          "payer_role": {
+            "type": "string",
+            "title": "Payer Role"
+          },
+          "payer_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payer Ref"
+          },
+          "payee_role": {
+            "type": "string",
+            "title": "Payee Role"
+          },
+          "payee_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Ref"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payer_role",
+          "payer_ref",
+          "payee_role",
+          "payee_ref",
+          "amount_minor",
+          "currency",
+          "label"
+        ],
+        "title": "LegOut"
       },
       "Login": {
         "properties": {
@@ -4203,6 +6465,57 @@
           "description"
         ],
         "title": "MaintenanceOut"
+      },
+      "Month": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "month": {
+            "type": "integer",
+            "title": "Month"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor"
+          },
+          "availability_percent": {
+            "type": "string",
+            "title": "Availability Percent"
+          },
+          "eligible_downtime_seconds": {
+            "type": "string",
+            "title": "Eligible Downtime Seconds"
+          },
+          "caps_applied": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Caps Applied"
+          },
+          "incidents_counted": {
+            "type": "integer",
+            "title": "Incidents Counted"
+          },
+          "incidents_excluded": {
+            "type": "integer",
+            "title": "Incidents Excluded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "month",
+          "amount_minor",
+          "availability_percent",
+          "eligible_downtime_seconds",
+          "caps_applied",
+          "incidents_counted",
+          "incidents_excluded"
+        ],
+        "title": "Month"
       },
       "Note": {
         "properties": {
@@ -4342,6 +6655,238 @@
         ],
         "title": "PeriodIn"
       },
+      "PlannedWindow": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "announced_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Announced At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "announced_at"
+        ],
+        "title": "PlannedWindow"
+      },
+      "PolicyIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/PolicyTerms"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Effective From"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "terms",
+          "effective_from"
+        ],
+        "title": "PolicyIn"
+      },
+      "PolicyOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyVersionOut"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "versions"
+        ],
+        "title": "PolicyOut"
+      },
+      "PolicyTerms": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[a-z]{3}$",
+            "title": "Currency"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Rules"
+          },
+          "auto_approve_max_minor": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Auto Approve Max Minor",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "currency",
+          "rules"
+        ],
+        "title": "PolicyTerms"
+      },
+      "PolicyVersionIn": {
+        "properties": {
+          "terms": {
+            "$ref": "#/components/schemas/PolicyTerms"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Effective From"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "terms",
+          "effective_from"
+        ],
+        "title": "PolicyVersionIn"
+      },
+      "PolicyVersionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Effective From"
+          },
+          "terms": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Terms"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "status",
+          "effective_from",
+          "terms",
+          "approved_by",
+          "approved_at"
+        ],
+        "title": "PolicyVersionOut"
+      },
+      "PortalAlert": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "incident_confirmed",
+              "incident_resolved"
+            ],
+            "title": "Kind"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "incident_id",
+          "kind",
+          "message",
+          "created_at"
+        ],
+        "title": "PortalAlert"
+      },
       "PortalCredit": {
         "properties": {
           "id": {
@@ -4401,6 +6946,15 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Explanation"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sla",
+              "goodwill"
+            ],
+            "title": "Kind",
+            "default": "sla"
           }
         },
         "type": "object",
@@ -4416,6 +6970,81 @@
           "explanation"
         ],
         "title": "PortalCredit"
+      },
+      "PortalIncident": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Service Id"
+          },
+          "component_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "detected",
+              "verifying",
+              "confirmed",
+              "resolved",
+              "evaluated",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "service_id",
+          "component_id",
+          "status",
+          "started_at",
+          "ended_at",
+          "source",
+          "summary"
+        ],
+        "title": "PortalIncident"
       },
       "PortalService": {
         "properties": {
@@ -4463,11 +7092,67 @@
             "type": "string",
             "title": "Note",
             "default": ""
+          },
+          "client_message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Message"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "ResolveIn"
+      },
+      "Rule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,64}$",
+            "title": "Id"
+          },
+          "event": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,64}$",
+            "title": "Event"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "when": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "When",
+            "default": []
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/Leg"
+            },
+            "type": "array",
+            "title": "Legs",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "description"
+        ],
+        "title": "Rule"
       },
       "RuleIn": {
         "properties": {
@@ -4747,6 +7432,67 @@
         ],
         "title": "ServiceOut"
       },
+      "SettingsIn": {
+        "properties": {
+          "shadow_mode": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shadow Mode"
+          },
+          "goodwill_budget": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[a-z]{3}$": {
+                    "type": "integer",
+                    "minimum": 0.0
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goodwill Budget"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SettingsIn"
+      },
+      "SettingsOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "shadow_mode": {
+            "type": "boolean",
+            "title": "Shadow Mode"
+          },
+          "goodwill_budget": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Goodwill Budget"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "shadow_mode",
+          "goodwill_budget"
+        ],
+        "title": "SettingsOut"
+      },
       "SettleIn": {
         "properties": {
           "customer_id": {
@@ -4790,6 +7536,56 @@
           "skipped"
         ],
         "title": "SettleOut"
+      },
+      "SimulateIn": {
+        "properties": {
+          "terms": {
+            "$ref": "#/components/schemas/PolicyTerms"
+          },
+          "event_type": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Event Type"
+          },
+          "facts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "title": "Facts"
+          },
+          "parties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Parties",
+            "default": [
+              "rider",
+              "driver"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "terms",
+          "event_type",
+          "facts"
+        ],
+        "title": "SimulateIn"
       },
       "SlaTerms": {
         "properties": {
@@ -5399,6 +8195,18 @@
             "type": "string",
             "title": "Note",
             "default": ""
+          },
+          "client_message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Message"
           }
         },
         "additionalProperties": false,
@@ -5408,7 +8216,28 @@
         ],
         "title": "VerifyIn"
       },
-      "Window": {
+      "app__api__backtest__Window": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Window"
+      },
+      "app__engine__terms__Window": {
         "properties": {
           "start": {
             "type": "string",

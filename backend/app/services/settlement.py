@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..errors import conflict
-from ..models import CreditEntry, Customer, Integration, SettlementBatch, Subscription, now
+from ..models import CreditEntry, Customer, Integration, Provider, SettlementBatch, Subscription, now
 from ..security import decrypt
 from .common import audit, notify, owned
 from .stripe_gateway import Permanent, StripeGateway, Transient
@@ -20,6 +20,8 @@ def gateway_for(db: Session, provider_id) -> StripeGateway:
 
 def settle(db: Session, provider_id, gateway, actor_id=None, customer_id=None):
     """Returns (batches, skipped). Commits before calling Stripe."""
+    if db.get(Provider, provider_id).shadow_mode:
+        raise conflict("shadow_mode", "shadow mode is on: no money moves until it is turned off")
     query = select(CreditEntry).where(
         CreditEntry.provider_id == provider_id, CreditEntry.batch_id.is_(None),
         CreditEntry.status.in_(("approved", "settlement_failed")))
@@ -32,14 +34,15 @@ def settle(db: Session, provider_id, gateway, actor_id=None, customer_id=None):
         if entry.expires_at and entry.expires_at <= now():
             entry.status = "expired"
             audit(db, provider_id, actor_id, "credit.expired", entry)
-        elif entry.snapshot["terms"].get("remedy", "invoice_credit") != "invoice_credit":
+        elif entry.snapshot.get("terms", {}).get("remedy", "invoice_credit") != "invoice_credit":
             skipped.append({"credit_id": str(entry.id), "reason": "remedy_is_manual"})
         else:
             sub = owned(db, Subscription, provider_id, entry.subscription_id)
-            groups[(entry.customer_id, entry.currency, sub.stripe_subscription_id)].append(entry)
+            groups[(entry.customer_id, entry.currency, sub.stripe_subscription_id, entry.kind)].append(entry)
 
     batches = []
-    for (cust_id, currency, stripe_sub), group in groups.items():
+    # SLA and goodwill settle separately, so each is labelled on the invoice.
+    for (cust_id, currency, stripe_sub, _kind), group in groups.items():
         customer = owned(db, Customer, provider_id, cust_id)
         total = sum(e.amount_minor for e in group)
         reason = None
@@ -90,7 +93,8 @@ def execute(db: Session, provider_id, batch_id, gateway, actor_id=None):
         return batch
     customer = owned(db, Customer, provider_id, batch.customer_id)
     entries = _entries(db, batch)
-    description = f"SLA service credit ({len(entries)} item{'s' if len(entries) != 1 else ''})"
+    label = "Goodwill credit" if {e.kind for e in entries} == {"goodwill"} else "SLA service credit"
+    description = f"{label} ({len(entries)} item{'s' if len(entries) != 1 else ''})"
     batch.attempts += 1
     try:
         object_id = gateway.find_existing(batch, customer.stripe_customer_id)

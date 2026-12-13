@@ -4,11 +4,11 @@ from sqlalchemy import select
 from ..errors import invalid
 from ..models import Component, Endpoint, Incident, IncidentEvent, MaintenanceWindow, ProbeResult, Service, now
 from ..security import encrypt
-from ..services import monitoring, pipeline
+from ..services import alerts, impact, monitoring, pipeline
 from ..services.common import audit, owned
 from ..services.incidents import OPEN, add_event, confirm, open_incident, transition
 from .deps import DB, Admin, Limit, Staff
-from .schemas import (EndpointIn, EndpointOut, Id, IncidentDetail, IncidentIn, IncidentOut, IncidentStatus, MaintenanceIn,
+from .schemas import (ClientMessageIn, EndpointIn, EndpointOut, Id, ImpactOut, IncidentDetail, IncidentIn, IncidentOut, IncidentStatus, MaintenanceIn,
                       MaintenanceOut, ProbeOut, ResolveIn, ServiceIn, ServiceOut, VerifyIn)
 
 router = APIRouter(prefix="/api")
@@ -154,14 +154,16 @@ def report_incident(body: IncidentIn, db: DB, user: Admin):
     if body.ended_at:
         incident = Incident(provider_id=user.provider_id, service_id=body.service_id, component_id=body.component_id,
                             status="resolved", started_at=body.started_at, ended_at=body.ended_at, source="manual",
-                            summary=body.note)
+                            summary=body.note, client_message=body.client_message or "")
         db.add(incident)
         db.flush()
         add_event(db, incident, None, body.note, user.id)
+        alerts.queue(db, incident, "incident_resolved")
     else:
         incident = open_incident(db, provider_id=user.provider_id, service_id=body.service_id,
                                  component_id=body.component_id, started_at=body.started_at, source="manual",
                                  note=body.note, actor_id=user.id)
+        incident.client_message = body.client_message or ""
         confirm(db, incident, body.note, user.id)
     audit(db, user.provider_id, user.id, "incident.reported", incident, {"note": body.note})
     db.commit()
@@ -178,6 +180,8 @@ def get_incident(incident_id: Id, db: DB, user: Staff):
 @router.post("/incidents/{incident_id}/verify", response_model=IncidentDetail, tags=["incidents"])
 def verify_incident(incident_id: Id, body: VerifyIn, db: DB, user: Admin):
     incident = owned(db, Incident, user.provider_id, incident_id, lock=True)
+    if body.client_message is not None:
+        incident.client_message = body.client_message.strip()
     if body.decision == "confirm":
         confirm(db, incident, body.note or "confirmed manually", user.id)
     else:
@@ -192,8 +196,26 @@ def resolve_incident(incident_id: Id, body: ResolveIn, db: DB, user: Admin):
     incident = owned(db, Incident, user.provider_id, incident_id, lock=True)
     if body.ended_at and not incident.started_at < body.ended_at <= now():
         raise invalid("ended_at", "ended_at must be after the start and not in the future")
+    if body.client_message is not None:
+        incident.client_message = body.client_message.strip()
     transition(db, incident, "resolved", body.note or "resolved manually", user.id, ended_at=body.ended_at)
     audit(db, user.provider_id, user.id, "incident.resolved", incident, {"note": body.note})
     db.commit()
     pipeline.evaluate_after_resolve(db, user.provider_id, incident.id, user.id)
     return _detail(db, owned(db, Incident, user.provider_id, incident_id))
+
+
+@router.post("/incidents/{incident_id}/client-message", response_model=IncidentDetail, tags=["incidents"])
+def set_client_message(incident_id: Id, body: ClientMessageIn, db: DB, user: Admin):
+    """What clients see in alerts and the portal. Alerts already sent keep their text."""
+    incident = owned(db, Incident, user.provider_id, incident_id, lock=True)
+    incident.client_message = body.message.strip()
+    audit(db, user.provider_id, user.id, "incident.client_message", incident, {"message": incident.client_message})
+    db.commit()
+    return _detail(db, incident)
+
+
+@router.get("/incidents/{incident_id}/impact", response_model=ImpactOut, tags=["incidents"])
+def incident_impact(incident_id: Id, db: DB, user: Staff):
+    """Affected clients, revenue at risk, and credit and goodwill so far. Writes nothing."""
+    return impact.incident_impact(db, user.provider_id, incident_id)

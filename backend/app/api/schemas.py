@@ -1,8 +1,8 @@
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
 from ..engine.terms import SlaTerms
 
@@ -130,6 +130,7 @@ class IncidentIn(In):
     started_at: AwareDatetime
     ended_at: AwareDatetime | None = None
     note: str = Field(min_length=3)
+    client_message: str | None = Field(None, max_length=2000)
 
     @model_validator(mode="after")
     def ordered(self):
@@ -141,11 +142,13 @@ class IncidentIn(In):
 class VerifyIn(In):
     decision: Literal["confirm", "dismiss"]
     note: str = ""
+    client_message: str | None = Field(None, max_length=2000)
 
 
 class ResolveIn(In):
     ended_at: AwareDatetime | None = None
     note: str = ""
+    client_message: str | None = Field(None, max_length=2000)
 
 
 class IncidentEventOut(Out):
@@ -165,7 +168,8 @@ class IncidentOut(Out):
     started_at: datetime
     ended_at: datetime | None
     source: str
-    summary: str
+    summary: str  # internal note
+    client_message: str = ""
 
 
 class IncidentDetail(IncidentOut):
@@ -183,6 +187,7 @@ class CustomerOut(Out):
     name: str
     email: str
     stripe_customer_id: str | None
+    alert_webhook_configured: bool = False
 
 
 class SubscriptionIn(In):
@@ -279,7 +284,8 @@ class CreditOut(Out):
     subscription_id: Id
     service_id: Id
     incident_id: Id | None
-    rule_version_id: Id
+    rule_version_id: Id | None
+    kind: Literal["sla", "goodwill"] = "sla"
     entry_type: Literal["credit", "adjustment", "reversal"]
     reverses_id: Id | None
     currency: str
@@ -390,3 +396,104 @@ class PortalCredit(Out):
     created_at: datetime
     applied_at: datetime | None
     explanation: dict
+    kind: Literal["sla", "goodwill"] = "sla"
+
+
+Currency = Annotated[str, StringConstraints(pattern=r"^[a-z]{3}$")]
+AlertKind = Literal["incident_confirmed", "incident_resolved"]
+
+
+class SettingsIn(In):
+    shadow_mode: bool | None = None
+    goodwill_budget: dict[Currency, Annotated[int, Field(ge=0)]] | None = None
+
+
+class SettingsOut(Out):
+    name: str
+    shadow_mode: bool
+    goodwill_budget: dict[str, int]
+
+
+class AlertWebhookIn(In):
+    url: str | None = Field(None, max_length=2000)
+
+
+class AlertWebhookOut(Out):
+    url: str | None
+    signing_secret: str | None
+
+
+class ClientAlertOut(Out):
+    id: Id
+    customer_id: Id
+    incident_id: Id
+    kind: AlertKind
+    status: Literal["pending", "sent", "failed", "not_configured", "suppressed"]
+    attempts: int
+    last_error: str | None
+    payload: dict
+    created_at: datetime
+    sent_at: datetime | None
+
+
+class PortalAlert(Out):
+    id: Id
+    incident_id: Id
+    kind: AlertKind
+    message: str
+    created_at: datetime
+
+
+class PortalIncident(Out):
+    id: Id
+    service_id: Id
+    component_id: Id | None
+    status: IncidentStatus
+    started_at: datetime
+    ended_at: datetime | None
+    source: str
+    summary: str  # client-facing
+
+
+class ClientMessageIn(In):
+    message: str = Field(max_length=2000)
+
+
+class GoodwillIn(In):
+    subscription_id: Id
+    amount_minor: int = Field(gt=0)
+    note: str = Field(min_length=3, max_length=2000)
+    incident_id: Id | None = None
+    idempotency_key: str | None = Field(None, max_length=100)
+
+
+class ImpactClient(Out):
+    customer_id: Id
+    customer_name: str
+    subscription_id: Id
+    currency: str
+    monthly_fee_minor: int
+    annual_revenue_minor: int
+    estimated_period_credit_minor: int | None
+    estimate_status: str | None
+    credit_recorded_minor: int
+    goodwill_minor: int
+    alert_status: str | None
+
+
+class ImpactTotal(Out):
+    currency: str
+    clients: int
+    annual_revenue_minor: int
+    estimated_period_credit_minor: int
+    credit_recorded_minor: int
+    goodwill_minor: int
+
+
+class ImpactOut(Out):
+    incident_id: Id
+    status: IncidentStatus
+    started_at: datetime
+    ended_at: datetime | None
+    clients: list[ImpactClient]
+    totals: list[ImpactTotal]

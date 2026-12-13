@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..errors import conflict
 from ..models import Incident, IncidentEvent, now
+from . import alerts
 from .common import notify
 
 OPEN = ("detected", "verifying", "confirmed")
@@ -39,6 +40,8 @@ def transition(db: Session, incident: Incident, to: str, note="", actor_id=None,
     add_event(db, incident, before, note, actor_id, evidence)
     if to == "confirmed":
         notify(db, incident.provider_id, "incident_confirmed", f"Incident confirmed, started {incident.started_at.isoformat()}")
+    if to in ("confirmed", "resolved"):
+        alerts.queue(db, incident, f"incident_{to}")
 
 
 def confirm(db: Session, incident: Incident, note="", actor_id=None, evidence=None):
